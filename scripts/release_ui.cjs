@@ -56,6 +56,7 @@ async function save(page, selector) {
 async function main() {
   const browser = await chromium.launch({channel:"msedge", headless:true});
   try {
+    if(process.argv[3]==='live')return await require('./live_ui.cjs')(browser,session,save);
     if(process.argv[3]==='discovery'){
       await require('./discovery_ui.cjs')(browser,session,save);
       return;

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'desktop'))
 import engine
 import resumes
+import alerts
 
 
 class Store:
@@ -91,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         app.alive = time.monotonic()
         try:
             size = int(self.headers.get('Content-Length', -1))
-            if not 0 <= size <= (64_000_000 if self.path == '/save' else 8_500_000 if self.path == '/extract' else 400_000):
+            if not 0 <= size <= (64_000_000 if self.path == '/save' else 8_500_000 if self.path in ('/extract', '/alerts') else 400_000):
                 return self.reply({}, 413)
             data = json.loads(self.rfile.read(size))
             if self.path == '/load':
@@ -102,6 +103,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({})
             elif self.path == '/board':
                 self.reply(engine.search(data['board'], data['titles'], data['locations']))
+            elif self.path == '/alerts':
+                self.reply(alerts.read(data["content"]))
             elif self.path == '/extract':
                 self.reply({"text": resumes.extract(data["kind"], data["content"])})
             elif self.path == '/word':

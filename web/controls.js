@@ -61,7 +61,7 @@ async function importFile(){
     const data=JSON.parse(await f.text());
     if(!Array.isArray(data)||!data.length||data.length>2000)throw Error();
     const jobs=data.filter(x=>x.status!=='closed').map(x=>{
-      const j=normalize(x);
+      const j=normalize(x);if(x.alert===true)j.alert=true;
       if(['inbox','saved','applied','hidden'].includes(x.status))j.status=x.status;
       if(Number.isSafeInteger(x.when)&&x.when>0)j.when=x.when;
       return j;
@@ -110,7 +110,7 @@ async function find(data){
 $('modal').onclose=()=>{reviewRequest++;preview='';request++;$('form').innerHTML=''};
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  if(mode==='review')return;
+  if(mode==='review'||mode==='alerts')return;
   const data=new FormData(e.target),obj=Object.fromEntries(data);
   try{
     if(mode==='find')return await find(data);
@@ -130,6 +130,9 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a,i=b.dataset.i;
   if(['profile','add','find','filter','erase'].includes(a))return dialog(a);
   if(scan&&['profile','find','erase','add','batch','tailor','review'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
+  if(a==='alerts'&&!scan)return alertDialog();
+  if(a==='alerts'&&scan)return toast(t('Stop discovery before importing.','请先停止搜索再导入。'));
+  if(a==='complete')return completeAlert(view.find(j=>j.id===current));
   if(a==='discover')return discover();
   if(a==='saveSearch')return commitProfile(true);
   if(a==='scope'){recentOnly=!recentOnly;tab='inbox';demo=false;reset();return render()}

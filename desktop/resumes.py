@@ -47,7 +47,10 @@ def extract(kind, data):
     if not 0 < len(blob) <= MAX_BYTES:
         raise ValueError("too large")
     try:
-        run = subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).resolve()), kind],
+        executable = Path(sys.executable)
+        if executable.name.lower() == "pythonw.exe":
+            executable = executable.with_name("python.exe")
+        run = subprocess.run([str(executable), "-I", "-B", str(Path(__file__).resolve()), kind],
                              input=blob, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              timeout=15, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         text = run.stdout.decode("utf-8").strip()

@@ -98,7 +98,7 @@ function reviewJob(j){
 }
 function batchView(){
   if(!profiles.length){toast(t('Add a resume or skills first.','请先添加简历或技能。'));return dialog('profile')}
-  const candidates=view.slice(0,50);
+  const candidates=view.filter(j=>!j.alert).slice(0,50);
   aiModal('batch',t('Rank applications','推荐投递顺序'),
     help(t('Choose up to 8 from the first 50 filtered jobs. One request compares skill lists with the first 4,000 characters of each posting. No resume text. Scores are estimates.',
      '从筛选后前 50 个职位中勾选最多 8 个。一次请求会比较技能列表与每条职位前 4,000 字符，不发送简历原文。分数仅供参考。'))+

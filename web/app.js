@@ -82,12 +82,12 @@ function draw(){
   if(!view.slice(0,shown).some(j=>j.id===current))current=view[0]?.id||'';
   $('amount').textContent=t(view.length+' job'+(view.length===1?'':'s'),view.length+' 个职位')+(demo?t(' · Fictional',' · 虚构数据'):savedSearch?t(' · Last search ',' · 上次查找 ')+new Date(savedSearch.time).toLocaleDateString():'');
   $('list').innerHTML=view.slice(0,shown).map((j,i)=>'<div class="job '+(j.id===current?'selected':'')+'" data-a="select" data-i="'+i+'" tabindex="0" role="group"><div class="who">'+logo(j)+'<div><h3>'+esc(j.title)+'</h3><div class="company">'+esc(j.company)+'</div></div></div>'+(tab==='saved'||tab==='inbox'?'<button class="flat save '+(tab==='saved'?'active':'')+'" type="button" data-i="'+i+'" data-a="save" aria-label="'+t(tab==='saved'?'Unsave':'Save',tab==='saved'?'取消收藏':'收藏')+'">'+icon('saved',21,tab==='saved')+'</button>':'')+'<div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div><div class="tags">'+badge(j)+chip(j.kind==='unknown'?t('Sponsorship unclear','赞助未说明'):labels()[j.kind],j.kind)+'</div></div>').join('')+(view.length>shown?buttons('more',t('Show more','显示更多')):'');
-  if(!view.length)$('list').innerHTML='<div class="empty"><h3>'+t('No jobs here','没有符合条件的职位')+'</h3><p class="muted">'+t('Try another filter or add a listing.','请调整筛选条件或添加职位。')+'</p>'+((q||loc||filter||minScore)?buttons('reset',t('Clear filters','清除筛选')):buttons('find',savedSearch?t('Run search','重新查找'):t('Find jobs','查找职位'),savedSearch?'refresh':'search','primary'))+'</div>';
+  if(!view.length)$('list').innerHTML='<div class="empty"><h3>'+t('No jobs here','没有符合条件的职位')+'</h3><p class="muted">'+t('Try another filter or add a listing.','请调整筛选条件或添加职位。')+'</p>'+((q||loc||filter||minScore)?buttons('reset',t('Clear filters','清除筛选')):buttons(savedSearch?.auto?'discover':'find',savedSearch?t('Run search','重新查找'):t('Find jobs','查找职位'),savedSearch?'refresh':'search','primary'))+'</div>';
   const first=!demo&&!real.length&&tab==='inbox'&&!q&&!loc&&!filter&&!minScore&&!savedSearch;
   $('list').classList.toggle('first',first);
   if(first)$('list').innerHTML=welcome();
   const old=$('batchBar');if(old)old.remove();
-  if(localApp&&view.length&&!demo){
+  if(localApp&&view.some(j=>!j.alert)&&!demo){
     const bar=document.createElement('div');bar.id='batchBar';bar.className='row';
     bar.innerHTML='<span class="help">'+t('Sorted by ','当前排序 · ')+esc($('order').selectedOptions[0].textContent)+'</span>'+
       buttons('batch',t('Rank with Codex','Codex 批量评分'),'bars');
@@ -103,8 +103,8 @@ function detail(j){
   el.innerHTML=buttons('back',t('Back to jobs','返回职位列表'),'inbox','flat back')+'<div class="who">'+logo(j)+'<div><h2>'+esc(j.title)+'</h2><div class="company">'+esc(j.company)+'</div></div></div><div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div>'+
   '<div class="actions">'+(url?'<a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t('Open posting','打开招聘页')+'</a>':'')+
   (tab==='inbox'?buttons('save',t('Save job','收藏职位'),'saved',url?'':'primary'):buttons('restore',t('Move to inbox','移回收件箱'),'inbox'))+
-  buttons('review',t('AI review','AI 分析'),'book')+(localApp&&!demo?buttons('tailor',t('Tailor resume','定制简历'),'profile'):'')+(tab!=='applied'?buttons('apply',t('Mark applied','标记已投递'),'applied'):'')+(tab!=='hidden'?buttons('hide',t('Hide','隐藏'),'hidden','flat'):'')+'</div>'+
-  aiEvidence(j)+explanation(j)+
+  (j.alert?buttons('complete',t('Add full description','补充职位详情'),'plus'):buttons('review',t('AI review','AI 分析'),'book')+(localApp&&!demo?buttons('tailor',t('Tailor resume','定制简历'),'profile'):''))+(tab!=='applied'?buttons('apply',t('Mark applied','标记已投递'),'applied'):'')+(tab!=='hidden'?buttons('hide',t('Hide','隐藏'),'hidden','flat'):'')+'</div>'+
+  (j.alert?help(t('Email headline only. Complete the posting before comparing resumes or sending it to AI.','目前只有邮件标题。请补全职位内容再匹配简历或调用 AI。')):aiEvidence(j)+explanation(j))+
   '<div class="section"><div class="row"><h3>'+t('Skill comparison','技能对照')+'</h3>'+buttons('profile',profileTitle,'profile','flat active')+'</div>'+
   (j.versions.length?'<p class="help">'+esc(j.versions.map(v=>v.name+' · '+v.points+'/100 ('+v.found.length+'/'+v.terms.length+')').join('   /   '))+'</p><div class="tags">'+j.found.map(s=>chip(s,'yes','check')).join('')+j.other.map(s=>chip(s)).join('')+'</div><p class="help">'+t('Green terms overlap with the first skill set shown. Gray terms are other keywords in the listing.','绿色表示与上方第一组技能重合，灰色是职位中的其他关键词。')+'</p>':'<p class="help">'+t('Add your skills to compare this description with your experience.','添加技能后即可与岗位描述对照。')+'</p>')+'</div>'+
   '<div class="section"><div class="row"><h3>'+t('Work authorization','工作授权')+'</h3>'+chip(labels()[j.kind],j.kind)+'</div>'+(j.hits.map(h=>'<blockquote class="quote">'+esc(h.s)+'</blockquote>').join('')||'<p class="help">'+t('No clear wording found. Confirm with the employer.','未识别到相关表述，请与雇主确认。')+'</p>')+'<p class="help">'+t('Keyword hints only. Check the full text before deciding.','仅为关键词提示，请结合原文判断。')+'</p></div>'+

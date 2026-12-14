@@ -73,5 +73,13 @@ module.exports=async(browser,session,save)=>{
     await page.locator('#detail').getByText(/Codex · 73/).waitFor();
     assert.equal(await page.locator('.job').count(),1);
     console.log("Restored AI results, profile, language and decision");
+    await page.locator('#discovery .outside summary').click();
+    await page.locator('[data-a=alerts]').click();
+    const msg='Content-Type: text/html\r\n\r\n<a href="https://www.linkedin.com/jobs/view/1234567?src=tracking">Designer</a>';
+    await page.locator('#alerts').setInputFiles({name:'test.eml',mimeType:'message/rfc822',buffer:Buffer.from(msg)});
+    await save(page,'[data-a=importAlerts]');
+    await page.locator('[data-a=complete]').waitFor();
+    assert.ok(!(await page.locator('#detail a').first().getAttribute('href')).includes('tracking'));
+    console.log("Alert import and URL cleanup passed");
   });
 };

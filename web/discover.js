@@ -9,6 +9,7 @@ function evaluate(j, versions, roles){
   return Match.score(compare(j,versions),prefs,versions,roles);
 }
 function badge(j){
+  if(j.alert)return chip(t('Headline only','仅有标题'),'check');
   if(!j.versions.length)return '';
   const tag=j.recommend?' · '+(j.recommend.name):'';
   return chip(t('Fit ','匹配 ')+j.local+tag,'blue')+(j.ai?chip('Codex '+j.ai.score,'yes'):'');
@@ -120,7 +121,7 @@ function portalLinks(){
   const role=roles[0]||'',place=prefs.locations?.[0]||'';
   return '<details class="outside"><summary>'+t('Search LinkedIn, Indeed, Handshake & company sites','扩展到 LinkedIn、Indeed、Handshake 和公司官网')+'</summary>'+
     '<div class="pair">'+field('outsideRole',t('Role','职位'),role)+field('outsidePlace',t('Location','地点'),place)+'</div>'+
-    '<div class="actions" id="portals"></div>'+help(t('These links open separate searches. Handshake may require sign-in and a location filter. Use Add job to include a posting here.','在外部页面搜索。Handshake 可能要求登录及另选地点。用「添加职位」将找到的岗位加入清单。'))+'</details>';
+    '<div class="actions" id="portals"></div>'+buttons('alerts',t('Import job alert emails','批量导入职位提醒邮件'),'inbox')+help(t('These links open separate searches. Handshake may require sign-in and a location filter. Use Add job to include a posting here.','在外部页面搜索。Handshake 可能要求登录及另选地点。用「添加职位」将找到的岗位加入清单。'))+'</details>';
 }
 function refreshLinks(){
   const x=$('portals');if(!x)return;
@@ -205,4 +206,51 @@ async function discover(){
   savedSearch={auto:true,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:s.controller.signal.aborted};
   demo=false;tab='inbox';recentOnly=true;order='match';reset();save();render();
   if(!jobs.length)toast(t('No new inbox matches. Try broader roles or locations.','没有可加入收件箱的匹配岗位，请放宽地点或职位关键词。'));
+}
+
+function alertDialog(){
+  mode='alerts';$('modal').classList.add('wide');
+  $('form').innerHTML='<div class="row"><h2>'+t('Import job alerts','导入职位提醒邮件')+'</h2>'+buttons('close',t('Close','关闭'))+'</div>'+
+    help(t('Choose up to 20 HTML emails saved as .eml, 2 MB each. Only recognized LinkedIn, Indeed and Handshake posting links and their labels are kept. No inbox access. Tracking redirects and plain text are skipped.',
+      '选择最多 20 封导出的 HTML 格式 .eml 邮件，每封不超过 2 MB。仅提取 LinkedIn、Indeed、Handshake 的可识别职位链接与标题。不访问邮箱，跳过中转链接和纯文本邮件。'))+
+    '<input type="file" id="alerts" multiple accept=".eml"><p role="status" id="alertInfo"></p><div class="companies" id="alertList"></div><div id="error" role="alert"></div><div class="actions">'+buttons('importAlerts',t('Add selected jobs','加入选中职位'),'','primary')+'</div>';
+  const input=$('alerts'),submit=$('form').querySelector('[data-a=importAlerts]');
+  let rows=[];
+  submit.disabled=true;
+  input.onchange=async()=>{
+    input.disabled=true;submit.disabled=true;rows=[];$('alertList').textContent='';
+    const files=[...input.files],unique=new Map();
+    if(files.length>20){$('alertInfo').textContent=t('Choose at most 20 emails.','请最多选择 20 封。');input.disabled=false;return}
+    let skipped=0;
+    for(const file of files){
+      if(!input.isConnected)return;
+      try{
+        if(file.size>2097152)throw Error();
+        const content=await new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(file)});
+        const data=await rpc('alerts',{content});
+        if(!data.length)skipped++;
+        for(const r of data){
+          const j=normalize(r,r.source);
+          if(!real.some(x=>x.id===j.id))unique.set(j.id,{...j,alert:true});
+        }
+      }catch{skipped++}
+    }
+    if(!input.isConnected)return;
+    rows=[...unique.values()].slice(0,100);
+    $('alertInfo').textContent=t(rows.length+' new links (max 100) · '+skipped+' unreadable or empty. Add the full posting later for AI review.',rows.length+' 个新链接（最多 100） · '+skipped+' 封无法解析或无结果。添加完整描述后可进行 AI 分析。');
+    $('alertList').innerHTML=rows.map((j,i)=>'<label class="tick"><input name="alertPick" value="'+i+'" type="checkbox" checked>'+esc(j.company+' · '+j.title)+'</label>').join('');
+    input.disabled=false;submit.disabled=!rows.length;
+  };
+  submit.onclick=()=>{
+    const jobs=[...$('form').querySelectorAll('[name=alertPick]:checked')].map(el=>rows[Number(el.value)]);
+    if(jobs.length)addItems(jobs);
+  };
+  $('modal').showModal()
+}
+function completeAlert(j){
+  dialog('add');
+  const f=$('form').elements;
+  f.title.value=j.title;f.listing_url.value=j.listing_url;f.listing_url.readOnly=true;
+  $('form').querySelector('details').hidden=true;
+  f.company.focus()
 }

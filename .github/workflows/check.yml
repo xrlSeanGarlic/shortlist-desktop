@@ -40,6 +40,9 @@ jobs:
           Expand-Archive dist/Shortlist-Windows-x64.zip -DestinationPath "Test build"
           python -c "from scripts.sample_pdf import example; open('test.pdf','wb').write(example())"
           node scripts/release_ui.cjs "Test build/Shortlist" discovery
+      - name: Live one-click discovery
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/discovery'
+        run: node scripts/release_ui.cjs "Test build/Shortlist" live
       - uses: actions/upload-artifact@v7
         with:
           name: windows-portable
