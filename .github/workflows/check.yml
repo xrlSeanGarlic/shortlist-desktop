@@ -1,0 +1,66 @@
+name: Check and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      preview_tag:
+        description: "Optional prerelease tag, e.g. v0.1.0 (leave blank to only test)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: python web/build.py
+      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s web -v
+      - run: node --test web/test-core.cjs
+      - run: python scripts/windows.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-portable
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check public feeds on main (diagnostic only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: python scripts/check_feeds.py
+
+  publish-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.preview_tag != ''
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-portable
+      - name: Verify checksum and publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.preview_tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$TAG" Shortlist-Windows-x64.zip SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Shortlist Desktop $TAG · Windows preview" \
+            --notes "Extract the full Windows x64 ZIP and open Shortlist.exe. Includes Python. Preview builds are unsigned. AI review is optional and uses your own CLI account. See README for limits. 完整解压 Windows 压缩包，双击 Shortlist.exe。预览版未签名，基础搜索无需 AI。"
