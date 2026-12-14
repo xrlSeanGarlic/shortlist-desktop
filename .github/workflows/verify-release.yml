@@ -13,8 +13,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 6
     env:
-      TAG: v0.1.0
-      EXPECTED: e18d721ba64153be666d65df96fbf066ed992749d2aa5048a15c0e28c609a6d3
+      TAG: v0.2.0
+      EXPECTED: b287338b7d6085e0036526cd1a240d651a5c94e714235d301fc16e25ab54dd43
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,6 +22,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
       - name: Download public release and verify pinned SHA-256
         shell: pwsh
         run: |
@@ -32,4 +35,7 @@ jobs:
       - name: Test the extracted service, live boards and persistence in Edge
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
-          node scripts/release_ui.cjs "Extracted app/Shortlist"
+          python -c "from scripts.sample_pdf import example; open('test.pdf','wb').write(example())"
+          node scripts/release_ui.cjs "Extracted app/Shortlist" discovery
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node scripts/release_ui.cjs "Extracted app/Shortlist" live
