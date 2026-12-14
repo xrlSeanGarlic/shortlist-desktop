@@ -1,0 +1,35 @@
+name: Verify released Windows app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-release.yml
+      - scripts/release_ui.cjs
+permissions:
+  contents: read
+jobs:
+  released-app:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    env:
+      TAG: v0.1.0
+      EXPECTED: e18d721ba64153be666d65df96fbf066ed992749d2aa5048a15c0e28c609a6d3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Download public release and verify pinned SHA-256
+        shell: pwsh
+        run: |
+          $archive = "Shortlist-Windows-x64.zip"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$archive" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:EXPECTED) {throw "Digest mismatch"}
+          Expand-Archive $archive -DestinationPath "Extracted app"
+      - name: Test the extracted service, live boards and persistence in Edge
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+          node scripts/release_ui.cjs "Extracted app/Shortlist"
