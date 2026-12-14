@@ -2,6 +2,9 @@
 from html import unescape
 from html.parser import HTMLParser
 import json
+import gzip
+import io
+import careers
 import re
 import subprocess
 import tempfile
@@ -15,12 +18,18 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def get_json(url):
-    request = Request(url, headers={'User-Agent': 'ShortlistDesktop/0.2', 'Accept': 'application/json'})
+def get_json(url, body=None):
+    request = Request(url, data=None if body is None else json.dumps(body).encode(),
+                      headers={'User-Agent': 'ShortlistDesktop/0.2', 'Accept': 'application/json',
+                               'Accept-Encoding': 'gzip', 'Content-Type': 'application/json'})
     with build_opener(NoRedirect).open(request, timeout=15) as response:
         raw = response.read(20_000_001)
         if len(raw) > 20_000_000:
             raise ValueError('Response too large')
+        if response.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(20_000_001)
+            if len(raw) > 20_000_000:
+                raise ValueError("Response too large")
     return json.loads(raw)
 
 
@@ -52,13 +61,17 @@ def plain(value):
     return '\n'.join(line.strip() for line in ''.join(parser.parts).splitlines() if line.strip())
 
 
-def board_jobs(board, get):
-    if not re.fullmatch(r'(greenhouse|lever|ashby):[A-Za-z0-9_-]{1,70}', board):
+def board_jobs(board, get, matches, roles):
+    if not re.fullmatch(r'(greenhouse|lever|ashby|smart|workday):[A-Za-z0-9_-]{1,70}', board):
         raise ValueError('Invalid board')
     provider, slug = board.split(':')
-    if provider == 'greenhouse':
+    if provider in ('smart', 'workday'):
+        yield from careers.listings(provider, slug, get, plain, matches, roles)
+    elif provider == 'greenhouse':
         data = get(f'https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true')
         for x in data['jobs']:
+            if not matches(x['title'], (x.get('location') or {}).get('name') or ''):
+                continue
             yield (x['title'], x['absolute_url'], (x.get('location') or {}).get('name'),
                    plain(x.get('content')), '')
     elif provider == 'ashby':
@@ -88,12 +101,14 @@ def search(board, keywords, locations, get=get_json):
                 not isinstance(x, str) or len(x) > 160 for x in terms):
             raise ValueError('Invalid terms')
     result = []
-    for title, url, loc, desc, apply in board_jobs(board, get):
+    def matches(title, place):
+        return (not keywords or any(x.casefold() in title.casefold() for x in keywords)) and (
+            place is None or not locations or any(x.casefold() in place.casefold() for x in locations))
+
+    for title, url, loc, desc, apply in board_jobs(board, get, matches, keywords):
         if not title or not url or not desc.strip() or not url.startswith('https://'):
             continue
-        if keywords and not any(x.casefold() in title.casefold() for x in keywords):
-            continue
-        if locations and not any(x.casefold() in (loc or '').casefold() for x in locations):
+        if not matches(title, loc or ''):
             continue
         result.append(dict(title=title, listing_url=url, location=loc or '',
                            description=desc[:60001], apply_url=apply or ''))

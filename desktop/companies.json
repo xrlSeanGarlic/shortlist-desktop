@@ -100,20 +100,12 @@
   "Okta"
  ],
  [
-  "greenhouse:hubspot",
-  "HubSpot"
- ],
- [
   "greenhouse:verkada",
   "Verkada"
  ],
  [
   "greenhouse:scaleai",
   "Scale AI"
- ],
- [
-  "greenhouse:opendoor",
-  "Opendoor"
  ],
  [
   "greenhouse:chime",
@@ -124,16 +116,8 @@
   "Coursera"
  ],
  [
-  "greenhouse:wayfair",
-  "Wayfair"
- ],
- [
   "greenhouse:hellofresh",
   "HelloFresh"
- ],
- [
-  "greenhouse:block",
-  "Block"
  ],
  [
   "greenhouse:toast",
@@ -142,10 +126,6 @@
  [
   "greenhouse:peloton",
   "Peloton"
- ],
- [
-  "greenhouse:amplitude",
-  "Amplitude"
  ],
  [
   "greenhouse:asana",
@@ -158,26 +138,6 @@
  [
   "greenhouse:calm",
   "Calm"
- ],
- [
-  "greenhouse:warbyparker",
-  "Warby Parker"
- ],
- [
-  "greenhouse:fetchrewards",
-  "Fetch"
- ],
- [
-  "greenhouse:anduril",
-  "Anduril"
- ],
- [
-  "greenhouse:spacex",
-  "SpaceX"
- ],
- [
-  "greenhouse:benchling",
-  "Benchling"
  ],
  [
   "greenhouse:oscar",
@@ -196,10 +156,6 @@
   "Modern Health"
  ],
  [
-  "greenhouse:unitedmasters",
-  "UnitedMasters"
- ],
- [
   "greenhouse:riotgames",
   "Riot Games"
  ],
@@ -212,10 +168,6 @@
   "Greenhouse"
  ],
  [
-  "greenhouse:perplexityai",
-  "Perplexity"
- ],
- [
   "greenhouse:braze",
   "Braze"
  ],
@@ -226,10 +178,6 @@
  [
   "greenhouse:fastly",
   "Fastly"
- ],
- [
-  "greenhouse:thumbtack",
-  "Thumbtack"
  ],
  [
   "greenhouse:brex",
@@ -252,32 +200,12 @@
   "AppLovin"
  ],
  [
-  "greenhouse:ghj",
-  "GHJ"
- ],
- [
   "lever:palantir",
   "Palantir"
  ],
  [
-  "lever:spotify",
-  "Spotify"
- ],
- [
   "lever:zoox",
   "Zoox"
- ],
- [
-  "lever:plaid",
-  "Plaid"
- ],
- [
-  "lever:netflix",
-  "Netflix"
- ],
- [
-  "lever:welocalize",
-  "Welocalize"
  ],
  [
   "lever:matchgroup",
@@ -288,44 +216,8 @@
   "Magnet Forensics"
  ],
  [
-  "lever:shieldai",
-  "Shield AI"
- ],
- [
-  "lever:saronic",
-  "Saronic"
- ],
- [
   "lever:veeva",
   "Veeva"
- ],
- [
-  "lever:highspot",
-  "Highspot"
- ],
- [
-  "lever:appen",
-  "Appen"
- ],
- [
-  "lever:life360",
-  "Life360"
- ],
- [
-  "lever:creditkarma",
-  "Credit Karma"
- ],
- [
-  "lever:myasapp",
-  "ASAPP"
- ],
- [
-  "lever:appenchina",
-  "Appen China"
- ],
- [
-  "lever:certara",
-  "Certara"
  ],
  [
   "ashby:openai",
@@ -344,10 +236,6 @@
   "Linear"
  ],
  [
-  "ashby:cursor",
-  "Cursor"
- ],
- [
   "ashby:perplexity",
   "Perplexity"
  ],
@@ -364,20 +252,12 @@
   "Replit"
  ],
  [
-  "ashby:deel",
-  "Deel"
- ],
- [
   "ashby:posthog",
   "PostHog"
  ],
  [
   "ashby:railway",
   "Railway"
- ],
- [
-  "ashby:mercury",
-  "Mercury"
  ],
  [
   "ashby:zapier",
@@ -390,14 +270,6 @@
  [
   "ashby:quora",
   "Quora"
- ],
- [
-  "ashby:vercel",
-  "Vercel"
- ],
- [
-  "ashby:ironclad",
-  "Ironclad"
  ],
  [
   "ashby:langchain",
@@ -416,10 +288,6 @@
   "Character.AI"
  ],
  [
-  "ashby:clay",
-  "Clay"
- ],
- [
   "ashby:crusoe",
   "Crusoe"
  ],
@@ -428,28 +296,12 @@
   "Runway"
  ],
  [
-  "ashby:deepmind",
-  "Google DeepMind"
- ],
- [
   "ashby:sierra",
   "Sierra"
  ],
  [
   "ashby:writer",
   "Writer"
- ],
- [
-  "ashby:databricks",
-  "Databricks"
- ],
- [
-  "ashby:reddit",
-  "Reddit"
- ],
- [
-  "ashby:abnormal",
-  "Abnormal AI"
  ],
  [
   "ashby:1password",
@@ -468,20 +320,8 @@
   "Wealthsimple"
  ],
  [
-  "ashby:hims-hers",
-  "Hims & Hers"
- ],
- [
   "ashby:betterup",
   "BetterUp"
- ],
- [
-  "ashby:redditinc",
-  "Reddit"
- ],
- [
-  "ashby:whatnot",
-  "Whatnot"
  ],
  [
   "ashby:imprint",
@@ -496,11 +336,207 @@
   "OpenRouter"
  ],
  [
-  "ashby:figma",
-  "Figma"
+  "workday:nvidia",
+  "NVIDIA"
  ],
  [
-  "ashby:browserbase",
-  "Browserbase"
+  "workday:salesforce",
+  "Salesforce"
+ ],
+ [
+  "workday:adobe",
+  "Adobe"
+ ],
+ [
+  "workday:intel",
+  "Intel"
+ ],
+ [
+  "workday:autodesk",
+  "Autodesk"
+ ],
+ [
+  "workday:workday",
+  "Workday"
+ ],
+ [
+  "workday:capitalone",
+  "Capital One"
+ ],
+ [
+  "workday:cisco",
+  "Cisco"
+ ],
+ [
+  "workday:paypal",
+  "PayPal"
+ ],
+ [
+  "workday:walmart",
+  "Walmart"
+ ],
+ [
+  "workday:mastercard",
+  "Mastercard"
+ ],
+ [
+  "workday:disney",
+  "Disney"
+ ],
+ [
+  "workday:gilead",
+  "Gilead"
+ ],
+ [
+  "workday:pfizer",
+  "Pfizer"
+ ],
+ [
+  "workday:dell",
+  "Dell"
+ ],
+ [
+  "workday:bofa",
+  "Bank of America"
+ ],
+ [
+  "smart:Visa",
+  "Visa"
+ ],
+ [
+  "smart:ServiceNow",
+  "ServiceNow"
+ ],
+ [
+  "smart:BoschGroup",
+  "BoschGroup"
+ ],
+ [
+  "smart:NBCUniversal",
+  "NBCUniversal"
+ ],
+ [
+  "smart:WesternDigital",
+  "WesternDigital"
+ ],
+ [
+  "smart:Square",
+  "Square"
+ ],
+ [
+  "smart:PaloAltoNetworks",
+  "PaloAltoNetworks"
+ ],
+ [
+  "smart:Experian",
+  "Experian"
+ ],
+ [
+  "smart:Walmart",
+  "Walmart"
+ ],
+ [
+  "smart:LinkedIn",
+  "LinkedIn"
+ ],
+ [
+  "smart:AECOM",
+  "AECOM"
+ ],
+ [
+  "smart:Dominos",
+  "Dominos"
+ ],
+ [
+  "smart:McDonaldsCorporation",
+  "McDonaldsCorporation"
+ ],
+ [
+  "smart:PublicisGroupe",
+  "PublicisGroupe"
+ ],
+ [
+  "smart:Intuitive",
+  "Intuitive"
+ ],
+ [
+  "smart:AbbVie",
+  "AbbVie"
+ ],
+ [
+  "smart:UbiSoft",
+  "UbiSoft"
+ ],
+ [
+  "smart:Skechers",
+  "Skechers"
+ ],
+ [
+  "smart:HennesMauritz",
+  "HennesMauritz"
+ ],
+ [
+  "smart:Eurofins",
+  "Eurofins"
+ ],
+ [
+  "smart:WholeFoodsMarket",
+  "WholeFoodsMarket"
+ ],
+ [
+  "smart:Cricut",
+  "Cricut"
+ ],
+ [
+  "smart:WoodMackenzie",
+  "WoodMackenzie"
+ ],
+ [
+  "smart:Block",
+  "Block"
+ ],
+ [
+  "smart:CANVA",
+  "CANVA"
+ ],
+ [
+  "smart:ProcoreTechnologies",
+  "ProcoreTechnologies"
+ ],
+ [
+  "smart:Denodo",
+  "Denodo"
+ ],
+ [
+  "smart:Wolt",
+  "Wolt"
+ ],
+ [
+  "smart:Wise",
+  "Wise"
+ ],
+ [
+  "smart:MicroStrategy",
+  "MicroStrategy"
+ ],
+ [
+  "smart:Workday",
+  "Workday"
+ ],
+ [
+  "smart:Checkoutcom",
+  "Checkoutcom"
+ ],
+ [
+  "smart:Freshworks",
+  "Freshworks"
+ ],
+ [
+  "smart:Dentsu",
+  "Dentsu"
+ ],
+ [
+  "smart:RedBull",
+  "RedBull"
  ]
 ]

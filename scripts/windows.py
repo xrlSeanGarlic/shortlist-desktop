@@ -49,7 +49,7 @@ def main():
         app = Path(staging) / 'Shortlist'
         app.mkdir()
         runtime(app / 'runtime')
-        for name in ('LICENSE', 'README.md', 'NOTICE.md', 'desktop/app.py', 'desktop/engine.py',
+        for name in ('LICENSE', 'README.md', 'NOTICE.md', 'desktop/app.py', 'desktop/engine.py', 'desktop/careers.py',
                      'web/Shortlist.html'):
             dest = app / name
             dest.parent.mkdir(exist_ok=True)
