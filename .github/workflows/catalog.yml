@@ -14,15 +14,3 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_catalog.py
-  dependencies:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.14'
-      - run: |
-          python -m pip index versions pypdf
-          npm view @openai/codex version
-          npm install --no-save --no-audit --no-fund @openai/codex
-          node_modules/.bin/codex.cmd --version
-          node_modules/.bin/codex.cmd exec --help

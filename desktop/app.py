@@ -15,6 +15,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'desktop'))
 import engine
+import resumes
 
 
 class Store:
@@ -90,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
         app.alive = time.monotonic()
         try:
             size = int(self.headers.get('Content-Length', -1))
-            if not 0 <= size <= (64_000_000 if self.path == '/save' else 200_000):
+            if not 0 <= size <= (64_000_000 if self.path == '/save' else 8_500_000 if self.path == '/extract' else 400_000):
                 return self.reply({}, 413)
             data = json.loads(self.rfile.read(size))
             if self.path == '/load':
@@ -101,11 +102,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({})
             elif self.path == '/board':
                 self.reply(engine.search(data['board'], data['titles'], data['locations']))
+            elif self.path == '/extract':
+                self.reply({"text": resumes.extract(data["kind"], data["content"])})
+            elif self.path == '/word':
+                self.reply({"content": resumes.to_word(data["text"])})
+            elif self.path == '/connection':
+                self.reply(engine.connection())
             elif self.path == '/review':
                 if not app.review_lock.acquire(blocking=False):
                     return self.reply({}, 429)
                 try:
-                    self.reply({'answer': engine.review(data['prompt'])})
+                    answer = engine.review(data['prompt'], True) if data.get('batch') else engine.review(data['prompt'])
+                    self.reply({'answer': answer})
+                except FileNotFoundError:
+                    self.reply({}, 404)
+                except subprocess.TimeoutExpired:
+                    self.reply({}, 504)
+                except subprocess.CalledProcessError:
+                    self.reply({}, 503)
                 finally:
                     app.review_lock.release()
             else:

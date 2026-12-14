@@ -10,6 +10,9 @@ import ssl
 root = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(root / 'desktop'))
 import app
+import base64
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sample_pdf import example
 
 assert Path(sys.executable).resolve().parent == root / 'runtime'
 assert ssl.OPENSSL_VERSION
@@ -33,4 +36,9 @@ with TemporaryDirectory() as folder, app.App(Path(folder)) as server:
     assert call('POST', '/save', body)[0] == 200
     assert call('POST', '/save', body)[0] == 409
     assert json.loads(call('POST', '/load')[1])['data'] == body['data']
+    sample = base64.b64encode(example()).decode()
+    assert b"Python SQL Analyst" in call('POST', '/extract', {'kind':'pdf', 'content':sample})[1]
+    doc = json.loads(call('POST','/word',{'text':'Engineer & Analyst'})[1])
+    assert b"Engineer & Analyst" in call('POST','/extract',{'kind':'docx', **doc})[1]
+    print('Packaged PDF extraction and Word round trip passed.')
     print('Packaged runtime smoke test passed.')

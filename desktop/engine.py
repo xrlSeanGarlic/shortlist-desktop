@@ -130,22 +130,62 @@ def codex_path():
     return None
 
 
-def review(prompt):
-    """One user-initiated, read-only CLI request. No login tokens handled here."""
+def connection():
+    cli = codex_path()
+    if not cli:
+        return {"state": "missing"}
+    with tempfile.TemporaryDirectory(prefix="Shortlist-") as tmp:
+        def check(args):
+            return subprocess.run([cli, *args], cwd=tmp, timeout=12, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        try:
+            version = check(["--version"]).stdout.decode("utf8", "replace")
+            opts = check(["exec", "--help"]).stdout
+            if not all(flag in opts for flag in (b"--ignore-user-config", b"--ephemeral", b"--output-schema")):
+                return {"state": "upgrade"}
+            login = check(["login", "status"])
+            match = re.search(r"\d+\.\d+\.\d+", version)
+            return {"state": "ready" if login.returncode == 0 else "login",
+                    "version": match.group() if match else ""}
+        except (OSError, subprocess.SubprocessError):
+            return {"state": "error"}
+
+
+def rating_schema():
+    props = {
+        'index': {'type': 'integer'}, 'score': {'type': 'integer'},
+        'profile': {'type': 'integer'}, 'reason': {'type': 'string'},
+        'quote': {'type': 'string'}, 'gap': {'type': 'string'},
+        'authorization': {'type': 'string'},
+    }
+    row = {'type': 'object', 'properties': props, 'required': list(props),
+           'additionalProperties': False}
+    return {'type': 'object', 'properties': {'ratings': {'type': 'array', 'items': row}},
+            'required': ['ratings'], 'additionalProperties': False}
+
+
+def review(prompt, structured=False):
+    """One explicit CLI request. Prompts go over stdin, never into a shell."""
     cli = codex_path()
     if not cli:
         raise FileNotFoundError('Codex CLI')
-    if not isinstance(prompt, str) or not 1 <= len(prompt) <= 36000:
+    if not isinstance(prompt, str) or not 1 <= len(prompt) <= 80000:
         raise ValueError('Invalid input')
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     with tempfile.TemporaryDirectory(prefix='Shortlist-') as tmp:
-        run = subprocess.run(
-            [cli, 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
-             '--sandbox', 'read-only', '-c', 'web_search="disabled"',
-             '-c', 'features.shell_tool=false', '-'],
-            cwd=tmp, input=prompt.encode('utf-8'), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            timeout=120, check=True, creationflags=flags)
-    out = run.stdout.decode('utf-8', errors='replace').strip()
-    if not out:
-        raise RuntimeError('No result')
-    return out[:24000]
+        args = [cli, 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
+                '--sandbox', 'read-only', '-c', 'web_search="disabled"',
+                '-c', 'features.shell_tool=false', '--output-last-message', 'answer.txt']
+        if structured:
+            (Path(tmp) / 'schema.json').write_text(json.dumps(rating_schema()), encoding='utf-8')
+            args.extend(['--output-schema', 'schema.json'])
+        run = subprocess.run([*args, '-'], cwd=tmp, input=prompt.encode('utf-8'),
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             timeout=210, check=True, creationflags=flags)
+        output = Path(tmp) / 'answer.txt'
+        out = (output.read_text(encoding='utf-8') if output.is_file() else
+               run.stdout.decode('utf-8', errors='replace')).strip()
+    if not out or len(out) > 32000:
+        raise RuntimeError('Invalid result')
+    return out

@@ -1,5 +1,6 @@
 """Build an offline x64 release from a clean python.org Windows installation."""
 import hashlib
+import importlib.metadata
 import os
 from pathlib import Path
 import shutil
@@ -21,11 +22,21 @@ def runtime(folder):
             shutil.copyfile(BASE / name, folder / name)
     dlls = ('_socket.pyd', '_ssl.pyd', '_hashlib.pyd', '_sqlite3.pyd', 'sqlite3.dll',
             'libcrypto-3.dll', 'libssl-3.dll', 'select.pyd', 'unicodedata.pyd',
+            '_elementtree.pyd', 'pyexpat.pyd', '_uuid.pyd', '_ctypes.pyd', 'libffi-8.dll',
             '_decimal.pyd', '_queue.pyd', '_bz2.pyd', '_lzma.pyd', 'zlib1.dll')
     for name in dlls:
         path = BASE / 'DLLs' / name
         if path.exists():
             shutil.copyfile(path, folder / name)
+    dep = importlib.metadata.distribution("pypdf")
+    if dep.version != '7.4.0':
+        raise RuntimeError('Install the pinned requirements before packaging')
+    for entry in dep.files:
+        if entry.parts[0] == "pypdf" and entry.suffix == ".py" or (
+                entry.parts[0].endswith(".dist-info") and ("licenses" in entry.parts or entry.name == "METADATA")):
+            target = folder / entry
+            target.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(dep.locate_file(entry), target)
     # Exclude installed packages, bytecode, user customizations and developer tools.
     lib = BASE / 'Lib'
     exclude = {'site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter',
@@ -49,7 +60,7 @@ def main():
         app = Path(staging) / 'Shortlist'
         app.mkdir()
         runtime(app / 'runtime')
-        for name in ('LICENSE', 'README.md', 'NOTICE.md', 'desktop/app.py', 'desktop/engine.py', 'desktop/careers.py',
+        for name in ('LICENSE', 'README.md', 'NOTICE.md', 'desktop/app.py', 'desktop/engine.py', 'desktop/careers.py', 'desktop/resumes.py',
                      'web/Shortlist.html'):
             dest = app / name
             dest.parent.mkdir(exist_ok=True)
