@@ -101,6 +101,7 @@ async function loadDocument(input){
 }
 function commitProfile(searchNow){
   const f=$('form').elements;
+  if($('submit').disabled)return;
   for(const i of [0,1,2])if(f['text'+i].value.trim()&&!f['skills'+i].value.trim())extractSkills(i);
   const next=readProfiles(), goals={roles:split(f.roles.value),locations:split(f.places.value),early:f.early.checked,sponsor:f.sponsor.checked};
   if([goals.roles,goals.locations].some(a=>a.length>30||a.some(x=>x.length>100))||next.some(p=>p.text.length>30000)){
@@ -148,8 +149,8 @@ function drawDiscovery(){
   if(scan)report(scan);
 }
 function searchSummary(s){
-  return t('Last search · '+s.success+'/'+directory.length+' employers read · '+s.ids.length+' shortlisted'+(s.stopped?' · stopped':''),
-    '上次搜索 · 成功读取 '+s.success+'/'+directory.length+' 家 · 入选 '+s.ids.length+' 条'+(s.stopped?' · 已停止':''));
+  return t('Last search · '+s.success+'/'+directory.length+' employers read · '+(s.matches??s.ids.length)+' matches · '+s.ids.length+' shortlisted'+(s.stopped?' · stopped':''),
+    '上次搜索 · 成功读取 '+s.success+'/'+directory.length+' 家 · 匹配 '+(s.matches??s.ids.length)+' 条 · 入选 '+s.ids.length+' 条'+(s.stopped?' · 已停止':''));
 }
 function report(s){
   const box=$('progress');if(!box)return;
@@ -198,12 +199,12 @@ async function discover(){
   await Promise.all(Array.from({length:4},worker));
   scan=null;
   if(versions!==profiles||goals!==prefs){render();return toast(t('Preferences changed. Run a new search.','偏好已变，请重新搜索。'))}
-  if(!s.success){drawDiscovery();return toast(t('Nothing read. Your inbox is unchanged. Check the connection.','没有成功读取，原清单已保留，请检查网络。'))}
+  if(!s.success){drawDiscovery();return toast(s.controller.signal.aborted?t('Search stopped.','已停止搜索。'):t('Nothing read. Your inbox is unchanged. Check the connection.','没有成功读取，原清单已保留，请检查网络。'))}
 
   const ranked=[...top.values()].sort(best).map(x=>x.j);
   const jobs=ranked.filter(j=>!real.some(old=>old.id===j.id&&old.status!=='inbox')).slice(0,100);
   real=merge(real,jobs);
-  savedSearch={auto:true,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:s.controller.signal.aborted};
+  savedSearch={auto:true,matches:s.matches,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:s.controller.signal.aborted};
   demo=false;tab='inbox';recentOnly=true;order='match';reset();save();render();
   if(!jobs.length)toast(t('No new inbox matches. Try broader roles or locations.','没有可加入收件箱的匹配岗位，请放宽地点或职位关键词。'));
 }

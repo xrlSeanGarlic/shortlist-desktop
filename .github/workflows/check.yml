@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       preview_tag:
-        description: "Optional prerelease tag, e.g. v0.1.0 (leave blank to only test)"
+        description: "Optional prerelease tag, e.g. v0.2.0 (leave blank to only test)"
         required: false
         type: string
 
@@ -40,6 +40,8 @@ jobs:
           Expand-Archive dist/Shortlist-Windows-x64.zip -DestinationPath "Test build"
           python -c "from scripts.sample_pdf import example; open('test.pdf','wb').write(example())"
           node scripts/release_ui.cjs "Test build/Shortlist" discovery
+      - name: Check Windows executable startup
+        run: python scripts/check_launcher.py "Test build/Shortlist"
       - name: Live one-click discovery
         if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/discovery'
         run: node scripts/release_ui.cjs "Test build/Shortlist" live
@@ -74,7 +76,7 @@ jobs:
           gh release create "$TAG" Shortlist-Windows-x64.zip SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Shortlist Desktop $TAG · Windows preview" \
-            --notes "Extract the full Windows x64 ZIP and open Shortlist.exe. Includes Python. Preview builds are unsigned. AI review is optional and uses your own CLI account. See README for limits. 完整解压 Windows 压缩包，双击 Shortlist.exe。预览版未签名，基础搜索无需 AI。"
+            --notes "Extract the entire ZIP and open Shortlist.exe. This unsigned Windows x64 preview includes one-click search across 100 employers, PDF and DOCX import, job alert import, optional Codex ranking and editable Word drafts. Search runs without AI. Codex uses your own account. See README for coverage, limits and privacy."
 
   codex:
     runs-on: windows-latest

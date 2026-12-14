@@ -61,12 +61,12 @@ def plain(value):
     return '\n'.join(line.strip() for line in ''.join(parser.parts).splitlines() if line.strip())
 
 
-def board_jobs(board, get, matches, roles):
+def board_jobs(board, get, matches):
     if not re.fullmatch(r'(greenhouse|lever|ashby|smart|workday):[A-Za-z0-9_-]{1,70}', board):
         raise ValueError('Invalid board')
     provider, slug = board.split(':')
     if provider in ('smart', 'workday'):
-        yield from careers.listings(provider, slug, get, plain, matches, roles)
+        yield from careers.listings(provider, slug, get, plain, matches)
     elif provider == 'greenhouse':
         data = get(f'https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true')
         for x in data['jobs']:
@@ -85,6 +85,8 @@ def board_jobs(board, get, matches, roles):
         for offset in range(0, 2000, 100):
             page = get(f'https://api.lever.co/v0/postings/{slug}?mode=json&limit=100&skip={offset}')
             for x in page:
+                if not matches(x['text'], (x.get('categories') or {}).get('location') or ''):
+                    continue
                 desc = [x.get('descriptionPlain') or plain(x.get('description'))]
                 for group in x.get('lists') or []:
                     desc.extend([group.get('text') or '', plain(group.get('content'))])
@@ -105,7 +107,7 @@ def search(board, keywords, locations, get=get_json):
         return (not keywords or any(x.casefold() in title.casefold() for x in keywords)) and (
             place is None or not locations or any(x.casefold() in place.casefold() for x in locations))
 
-    for title, url, loc, desc, apply in board_jobs(board, get, matches, keywords):
+    for title, url, loc, desc, apply in board_jobs(board, get, matches):
         if not title or not url or not desc.strip() or not url.startswith('https://'):
             continue
         if not matches(title, loc or ''):
@@ -118,8 +120,11 @@ def search(board, keywords, locations, get=get_json):
 
 
 def codex_path():
-    # Only select a CLI installed on PATH, never an executable in the extraction folder.
-    for entry in os.get_exec_path():
+    # Only select a CLI installed on PATH or in the per-user npm bin, never an executable in the extraction folder.
+    paths = os.get_exec_path()
+    if os.name == 'nt' and os.getenv('APPDATA'):
+        paths.append(os.path.join(os.environ['APPDATA'], 'npm'))
+    for entry in paths:
         path = Path(entry)
         if not path.is_absolute() or path.resolve() == Path.cwd().resolve():
             continue

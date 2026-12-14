@@ -15,6 +15,7 @@ module.exports=async(browser,session,save)=>{
     await page.locator('[name=early]').check();
     await save(page,'[data-a=saveSearch]');
     await page.locator('.summary').waitFor({timeout:270000});
+    console.log(await page.locator('.summary').innerText());
     console.log('Live discovery:',attempted,'boards attempted,',good,'responses,',model,'AI requests');
     assert.equal(attempted,100);assert.equal(model,0);
     assert.ok(good>0);

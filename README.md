@@ -1,44 +1,64 @@
 # Shortlist Desktop
 
-[Windows downloads](https://github.com/xrlSeanGarlic/shortlist-desktop/releases) · [中文说明](#中文说明) · [Privacy](#privacy) · [Build from source](#build-from-source)
+[Download for Windows x64](https://github.com/xrlSeanGarlic/shortlist-desktop/releases) · [Build checks](https://github.com/xrlSeanGarlic/shortlist-desktop/actions/workflows/check.yml) · [Employer directory](desktop/companies.json) · [Privacy](#privacy)
 
-A local job inbox for Windows. Read public employer postings, compare up to three skill profiles, check the exact language around work authorization and keep track of your applications. Search and tracking work without an AI account. The app never applies for you.
+Find jobs at 100 employers, see which of your resumes fits each post and keep track of applications on your PC. The app runs in English and Simplified Chinese. Job search, local matching and tracking work without an AI account.
 
-## Get started
+## Start here
 
-1. In [Releases](https://github.com/xrlSeanGarlic/shortlist-desktop/releases), download **Shortlist-Windows-x64.zip**. Extract the entire archive. Open **Shortlist.exe** inside the Shortlist folder. Keep its sibling folders together.
-2. Choose **My profile**. Type your skills or paste resume text, extract keywords and correct the list before saving. Shortlist saves the profile names and terms. It discards the raw resume text when you close the dialog.
-3. Choose **Find jobs**. Select employers or add a board such as `greenhouse:figma`. Try `analyst, data` in the title field and `Remote, Seattle` in the location field. Clear the filters to broaden a search. A location is matched as written, without geocoding.
-4. Read the description and open the original posting before applying. Save, hide or mark it applied yourself. Selecting **Run search** brings back the last successful query for you to confirm.
+1. Download **Shortlist-Windows-x64.zip** from [Releases](https://github.com/xrlSeanGarlic/shortlist-desktop/releases). Extract the entire ZIP into a new folder. Open **Shortlist.exe** inside the Shortlist folder. Keep its sibling folders together. Python is included. This preview is unsigned.
+2. Open **My profile**. Import up to three text PDFs or Word documents (.docx), paste text or enter skills manually. Name each version and check the extracted terms. Leave **Save this text** off to keep just the name and skills. Existing users can reopen their saved profiles.
+3. Set target titles and locations, separated by commas. For example, try `data analyst, analytics, data scientist` and `California, Seattle, Remote`. Leave titles empty to try suggestions based on your skills. Use the employer's language for titles. Clear locations for worldwide results.
+4. Choose **Save & search**. Next time, click **Find my matches**. Progress shows how many companies returned data. Stop at any time to keep completed results. Search runs on demand, with no background schedule.
+5. Review your ranked inbox, check work authorization quotes and open the original posting to verify availability. **Save**, **Hide** and **Mark applied** are local decisions. Shortlist never applies for you.
 
-**Try it offline** with **Explore samples** or **Add job**. The seven sample jobs are fictional. Samples stay separate from your inbox. The **Add job** dialog also imports a JSON array of postings. Export your own list under **My profile → Local data & privacy**.
+Try **Explore samples** without an internet connection. The seven fictional examples stay separate from your jobs.
 
 ### What gets searched
 
-- The app reads [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) public job boards for the employers you select. Custom sources use `greenhouse:slug`, `lever:slug` or `ashby:slug`. Use an employer's actual board identifier.
-- Each run accepts up to eight boards and imports up to 100 matches, alternating between sources. Repeated links retain the user's decision. A failed refresh leaves earlier records in place. Postings can expire independently, so an item in the inbox is no guarantee of availability.
-- Search runs on demand. The app has no hosted crawler or background schedule. It does not sign in to LinkedIn, Indeed or email.
-- Skill comparison counts matching words and phrases. It does not estimate interview probability. Work authorization flags are keyword hints for you to review. Missing wording stays unknown. Confirm requirements with the employer.
+| Source | How it works |
+| --- | --- |
+| [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | Search employer boards, keeping up to 101 matches per board before ranking. Lever scans at most 2,000 postings. |
+| [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) and selected company Workday sites | Read public listings, then request details for up to four matches per employer. Windows of 300 and 100 listings respectively keep network use bounded. |
+| LinkedIn, Indeed, Handshake, other company sites | Open a separate search using the role and location controls. Handshake may require sign-in and a separate location filter. Shortlist does not access logged-in sessions. |
+| Job alerts | Import up to 20 HTML .eml files at a time, up to 2 MB each. Preview up to 100 recognized posting links and labels before adding. Shortlist ignores tracking redirects, unsupported link formats and plain-text alerts. Add the full description before AI review. |
+| Manual | Paste a job or import a JSON array in **Add job**. Use the keys company, title, location, description and listing_url. Use HTTPS for links. |
 
-### Optional AI review
+**Find my matches** checks four boards at a time and keeps up to 100 ranked matches in the current inbox. Previous decisions survive repeated searches. Results from earlier searches are available under **Show all jobs**. Source failures and no matches are reported separately. Public sites can rate-limit, change or close posts. Results are a sample of public vacancies.
 
-Choose **AI review** to inspect the job and the skill lists before sending anything. A long description is limited to its first 14,000 characters in this preview. Always check the original listing.
+**Select companies** lets you choose up to eight boards or enter additional IDs such as `greenhouse:figma`, `ashby:cohere` and `lever:erg`. Only the built-in directory participates in automatic discovery. Locations match text with a small set of US aliases. Confirm geography and remote eligibility in the original posting.
 
-- **Copy prompt** works with your preferred AI assistant, including Claude or ChatGPT. Paste it yourself. No Claude credentials are requested.
-- **Send to Codex** is available when a recent official [Codex CLI](https://developers.openai.com/codex/cli/) is on PATH. Sign in through the CLI with `codex login` and restart Shortlist. One click starts one read-only, ephemeral `codex exec` review in a temporary directory. The command receives the preview via standard input. It uses your existing CLI authentication and can consume your plan allowance or incur charges. Closing the review dialog does not cancel a request already sent.
-- AI feedback is optional, may be wrong and never changes application status. A missing CLI, unsupported flags, login errors or network limits can prevent it from working. Use the copy option in that case.
+### How scores work
+
+The [local ranking rules](web/match.js) assign up to 50 points for shared keywords, 30 for a title match, 10 for location and 10 for level. An unspecified preference receives neutral points. Early-career mode penalizes senior titles. If requested, a possible sponsorship restriction subtracts 18 points. Missing authorization wording is neutral. The score is clamped to 0–100. No resume recommendation is made without a shared term.
+
+The score is a prioritization aid. It does not estimate interview probability, immigration eligibility or ATS acceptance. The app shows the posting language so you can check the context yourself.
+
+## Optional Codex integration
+
+Install the [official Codex CLI](https://developers.openai.com/codex/cli/), run `codex login` in a terminal and restart Shortlist. In **My profile**, select **Check Codex connection**. This checks the CLI and login locally. After a successful check, **Test model** sends one short synthetic prompt using your own account. It does not send your resume.
+
+| Action | Information included |
+| --- | --- |
+| AI review | One role, the first 14,000 characters of the description and your profile names and skills |
+| Rank with Codex | Choose 1–8 from the first 50 filtered, complete jobs. One prompt includes search preferences, profile names and skills, and up to 4,000 characters per job. The app checks result IDs, score ranges and evidence quotes before saving. |
+| Tailor resume | Your selected, editable resume text and up to 14,000 characters of one posting. Remove private details before sending. Review the output for invented claims, then export an editable DOCX. Formatting is rebuilt from plain text. The original file is unchanged. |
+
+Expand **Exact text to share** before sending. Each send starts a read-only, ephemeral Codex CLI run with personal configuration ignored. Your CLI authentication still applies. Usage can consume credits or incur charges. Closing the dialog does not cancel a sent request. Use **Copy prompt** for a manual alternative.
 
 ## Privacy
 
-The desktop service listens on the local loopback address with a random port and launch token. Keep the local window URL private. It stops after five minutes without a heartbeat. Relaunch the executable if a suspended tab loses its connection.
+- The interface runs in Edge or Chrome, with the default browser as a fallback. A local service on a random loopback port uses a launch token. Keep the window URL private. The service stops after five minutes without a heartbeat.
+- Jobs, decisions, preferences, skills, saved batch scores and any resume text you opt to retain are stored in **unencrypted** SQLite at `%LOCALAPPDATA%\ShortlistDesktop\shortlist.sqlite3`. Resume files are parsed locally. Import supports up to 6 MB, 30,000 characters and 15 PDF pages. Scanned PDFs, encrypted files and legacy .doc need pasted text.
+- The app never signs in to your email. Opening an external search shares the search terms with the selected site. Ordinary discovery sends requests to public boards, without your resume. There is no developer-hosted database, telemetry or shared model key.
+- Exported JSON contains jobs and decisions, excluding profiles and AI results. Use **My profile → Local data & privacy** to export or clear saved data. Use one window for edits. If another window saves first, export changes before reloading. Do not share private data in bug reports.
 
-The Windows workspace is a local, unencrypted SQLite file under `%LOCALAPPDATA%\ShortlistDesktop\shortlist.sqlite3`. No developer account, analytics or developer-hosted database is used. Public board requests go to the selected board services. AI reviews use your chosen provider. Do not share private jobs, local URLs, keys or personal data in issues. Exported JSON contains job text, links and decisions. It excludes skill profiles. Use one window for edits. If another window saves first, export your changes before reloading.
+## Development
 
-## Build from source
-
-Use a current standard CPython 3.12–3.14 installation and Node.js 22+ for the JavaScript tests. No pip or npm packages are needed. Run from the repository root.
+Use a standard CPython 3.12–3.14 installation and Node.js 22 or newer. From the project root:
 
 ```sh
+python -m pip install -r requirements.txt
 python web/build.py
 python -m unittest discover -s tests -v
 python -m unittest discover -s web -v
@@ -46,20 +66,8 @@ node --test web/test-core.cjs
 python desktop/app.py
 ```
 
-To build the portable distribution on Windows x64, use a clean python.org installation with the .NET Framework 4 compiler and run `python scripts/windows.py`. The build runs a local HTTP and SQLite smoke test with the packaged interpreter. It writes the archive and its SHA-256 checksum in `dist/`. On Windows use `Get-FileHash .\Shortlist-Windows-x64.zip` to compare with the release checksum. Preview builds are unsigned.
+Build on Windows x64 with python.org CPython 3.14 and .NET Framework 4 using `python scripts/windows.py`. The build tests the bundled interpreter, document import and SQLite, then writes the archive and SHA-256 checksum to dist. Compare the published checksum with `Get-FileHash .\Shortlist-Windows-x64.zip`. To diagnose startup, run `runtime\python.exe -I -B desktop\app.py` from the extracted folder.
 
-If a packaged launch fails, run `runtime\python.exe -I -B desktop\app.py` from the extracted folder to see diagnostics. The UI uses Microsoft Edge or Chrome in an app window, otherwise the default browser. Opening web/Shortlist.html separately uses a different browser-only workspace without the desktop service.
+The [build workflow](.github/workflows/check.yml) exercises the extracted app in Edge with synthetic inputs. A separate Windows job runs the official Codex CLI against a local fixture, without production credentials. The live discovery test uses public sites and no model calls. See the [directory check](https://github.com/xrlSeanGarlic/shortlist-desktop/actions/runs/49389025720) and [integration run](https://github.com/xrlSeanGarlic/shortlist-desktop/actions/runs/49393601325) for reproducible examples. Counts vary over time.
 
-## 中文说明
-
-**Windows 64 位便携版**。在 [Releases](https://github.com/xrlSeanGarlic/shortlist-desktop/releases) 下载 Shortlist-Windows-x64.zip，完整解压后双击 Shortlist.exe。无需单独安装 Python。右上角可切换中英文。
-
-- **个人资料** 支持最多三组技能。粘贴简历后提取关键词并核对。只保存名称和技能词，关闭窗口后不保存简历原文。
-- **查找职位** 读取所选公司的公开招聘平台。可输入多个职位和地点关键词，用逗号分隔。点击「重新查找」可重复上次搜索。不会自动投递，也不会在后台定时搜索。
-- **收藏、隐藏、标记已投递** 的结果保存在本机。再次导入同一链接不会覆盖之前的决定。历史岗位可能已下架，请以招聘方页面为准。
-- **AI 分析** 可以复制任务给 Claude 或 ChatGPT。也可安装并登录官方 Codex CLI，重启软件后查看发送预览，再决定是否使用个人账户额度。普通搜索无需模型。技能匹配数及签证关键词仅供核对。
-- **查看示例** 展示虚构数据，和个人清单分开。真实岗位也可手动粘贴或通过 JSON 导入。请勿公开自己的数据库和导出文件。
-
-## Contributing
-
-Use a small, fictional job and the relevant source name in a bug report. Include the app version, operating system and steps to reproduce. Run the offline suites before opening a pull request. See [NOTICE.md](NOTICE.md) for upstream credits and [LICENSE](LICENSE) for MIT terms.
+See [NOTICE.md](NOTICE.md) for third-party credits and [LICENSE](LICENSE) for MIT terms.

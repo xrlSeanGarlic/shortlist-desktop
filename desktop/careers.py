@@ -2,10 +2,13 @@
 import re
 from urllib.parse import quote, urlencode
 
-SITES = {"salesforce":["Salesforce","salesforce.wd12","External_Career_Site"],"capitalone":["Capital One","capitalone.wd12","Capital_One"]}
+SITES = {
+    "salesforce": ("salesforce.wd12", "External_Career_Site"),
+    "capitalone": ("capitalone.wd12", "Capital_One"),
+}
 
 
-def listings(provider, key, get, plain, matches, roles):
+def listings(provider, key, get, plain, matches):
     if provider == "smart":
         root = f"https://api.smartrecruiters.com/v1/companies/{key}/postings"
         count = 0
@@ -31,7 +34,7 @@ def listings(provider, key, get, plain, matches, roles):
             if offset + len(data["content"]) >= data["totalFound"] or not data["content"]:
                 break
     elif provider == "workday" and key in SITES:
-        _, host, site = SITES[key]
+        host, site = SITES[key]
         origin = f"https://{host}.myworkdayjobs.com"
         root = origin + "/wday/cxs/" + host.split('.')[0] + "/" + site
         count = 0

@@ -107,7 +107,7 @@ async function find(data){
   savedSearch={chosen:data.getAll('board').map(i=>boards[i][0]),locations:clean(data.get('locations')),board:data.getAll('board'),title:clean(data.get('title')),custom:clean(data.get('custom')),time:Date.now()};
   addItems(jobs)
 }
-$('modal').onclose=()=>{reviewRequest++;preview='';request++;$('form').innerHTML=''};
+$('modal').onclose=()=>{reviewRequest++;preview='';batch=null;request++;$('form').innerHTML=''};
 $('form').onsubmit=async e=>{
   e.preventDefault();
   if(mode==='review'||mode==='alerts')return;
@@ -128,8 +128,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,i=b.dataset.i;
+  if(scan&&['profile','find','erase','add','batch','tailor','review','complete'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
   if(['profile','add','find','filter','erase'].includes(a))return dialog(a);
-  if(scan&&['profile','find','erase','add','batch','tailor','review'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
   if(a==='alerts'&&!scan)return alertDialog();
   if(a==='alerts'&&scan)return toast(t('Stop discovery before importing.','请先停止搜索再导入。'));
   if(a==='complete')return completeAlert(view.find(j=>j.id===current));
@@ -147,6 +147,7 @@ document.addEventListener('click',e=>{
   if(a==='review')return reviewJob(view.find(j=>j.id===current));
   if(a==='run')return runReview(b);
   if(a==='copy'){
+    $('preview').parentElement.open=true;
     $('preview').select();
     navigator.clipboard.writeText(preview).then(()=>b.textContent=t('Copied','已复制')).catch(()=>$('error').textContent=t('Press Ctrl+C to copy.','请按 Ctrl+C 复制。'));
     return

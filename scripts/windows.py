@@ -32,11 +32,13 @@ def runtime(folder):
     if dep.version != '7.4.0':
         raise RuntimeError('Install the pinned requirements before packaging')
     for entry in dep.files:
-        if entry.parts[0] == "pypdf" and entry.suffix == ".py" or (
+        if (entry.parts[0] == "pypdf" and entry.suffix == ".py") or (
                 entry.parts[0].endswith(".dist-info") and ("licenses" in entry.parts or entry.name == "METADATA")):
             target = folder / entry
             target.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(dep.locate_file(entry), target)
+    if not list(folder.glob("pypdf-*.dist-info/licenses/*")):
+        raise RuntimeError("Missing pypdf license")
     # Exclude installed packages, bytecode, user customizations and developer tools.
     lib = BASE / 'Lib'
     exclude = {'site-packages', '__pycache__', 'test', 'tests', 'idlelib', 'tkinter',
