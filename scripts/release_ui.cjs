@@ -22,11 +22,11 @@ const serverCode = [
 ].join("\n");
 
 async function session(browser, run) {
+  const page = await browser.newPage({locale:"en-US", viewport:{width:1366,height:820}});
   const server = spawn(join(root, "runtime/python.exe"), ["-I","-B","-c",serverCode,dir],
     {cwd:root, stdio:["ignore","pipe","inherit"]});
   const output = createInterface({input:server.stdout});
   const errors = [];
-  const page = await browser.newPage({locale:"en-US", viewport:{width:1366,height:820}});
   page.on("pageerror", e => errors.push(e.name));
   page.setDefaultTimeout(12000);
   try {
@@ -73,8 +73,10 @@ async function main() {
         const board = r.request().postDataJSON().board;
         responses.push(r.json().then(rows => {counts[board] = rows.length || 0}));
       });
+      const imported = page.waitForResponse(r => r.url().endsWith("/save"),{timeout:42000});
       await page.locator("#submit").click();
       await page.locator(".job").first().waitFor({timeout:40000});
+      assert.equal((await imported).status(),200);
       await Promise.all(responses);
       console.log("Bundled runtime, live responses (101 max per source)",counts);
       for (const board of ["greenhouse:anthropic","lever:erg","ashby:cohere"])
