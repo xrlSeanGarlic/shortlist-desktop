@@ -56,6 +56,10 @@ async function save(page, selector) {
 async function main() {
   const browser = await chromium.launch({channel:"msedge", headless:true});
   try {
+    if(process.argv[3]==='discovery'){
+      await require('./discovery_ui.cjs')(browser,session,save);
+      return;
+    }
     await session(browser,async page => {
       assert.equal(await page.locator(".job").count(),0);
       await page.locator('#tools [data-a="profile"]').click();

@@ -1,5 +1,5 @@
 'use strict';
-const skills = ['Python','SQL','Excel','Tableau','Power BI','Looker','Pandas','NumPy','PyTorch','TensorFlow','scikit-learn','Spark','dbt','Snowflake','BigQuery','Airflow','R','A/B testing','Statistics','Machine learning','NLP','LLM','FastAPI','Docker','AWS','GCP','Azure','Kubernetes','Java','JavaScript','TypeScript','React','Node.js','C++','C#','Go','Git','Linux','Figma','Salesforce','CRM','SAP','Financial modeling','Forecasting','Accounting','GA4','SEO','Project management','Jira','Robotics','ROS','QA','Data visualization','Data analysis','Data collection','Data labeling','Communication','Research','Budgeting','Marketing','Customer service','Mandarin','Spanish'];
+const skills = ['Python','SQL','Excel','Tableau','Power BI','Looker','Pandas','NumPy','PyTorch','TensorFlow','scikit-learn','Spark','dbt','Snowflake','BigQuery','Airflow','R','A/B testing','Statistics','Machine learning','NLP','LLM','FastAPI','Docker','AWS','GCP','Azure','Kubernetes','Java','JavaScript','TypeScript','React','Node.js','C++','C#','Go','Git','Linux','Figma','Salesforce','CRM','SAP','Financial modeling','Forecasting','Accounting','GA4','SEO','Project management','Jira','Robotics','ROS','QA','Data visualization','Data analysis','Data collection','Data labeling','Communication','Research','Budgeting','Marketing','Customer service','Mandarin','Spanish','Deep learning','Supply chain','Operations','Recruiting','Human resources','Clinical','Healthcare','Nursing','Logistics','User research','Quality assurance','Sales','Finance','Product management','Advertising','Design','UX','Software development','SQL Server','PostgreSQL','MySQL','PowerPoint','Google Analytics','Power Query','ETL','Excel VBA','GitHub Actions'];
 const clean = x => String(x ?? '').trim();
 const lower = x => clean(x).toLowerCase();
 function hasTerm(text,word){
@@ -53,7 +53,8 @@ function merge(old,fresh){
   const map=new Map(old.map(j=>[j.id,j]));
   for(const j of fresh){
     const prev=map.get(j.id);
-    map.set(j.id,{...j,when:prev?.when||j.when,status:prev?.status||j.status||'inbox',checkedAt:Date.now()});
+    const retain=prev?.ai&&prev.description===j.description&&prev.title===j.title&&prev.location===j.location;
+    map.set(j.id,{...j,...(retain?{ai:prev.ai}:{}),when:prev?.when||j.when,status:prev?.status||j.status||'inbox',checkedAt:Date.now()});
   }
   return [...map.values()];
 }

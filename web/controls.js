@@ -1,4 +1,4 @@
-const boards=[['greenhouse:anthropic','Anthropic'],['greenhouse:figma','Figma'],['greenhouse:stripe','Stripe'],['lever:erg','ERG'],['ashby:cohere','Cohere']];
+const boards=localApp?directory:directory.slice(0,5);
 function field(name,label,value='',required=false,placeholder=''){
   return '<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'" '+(required?'required':'')+'></label>'
 }
@@ -11,14 +11,11 @@ function dialog(kind){
   let title='',body='',submit=t('Save','保存');
   if(kind==='profile'){
     title=t('My profile','个人资料');
-    body=help(t('Compare up to three skill sets. Paste resume text to extract common skills, or type your own. Only the names and skill lists are saved locally.','可比较三组技能。粘贴简历提取常见技能，或直接输入。本地只保存技能组名称和技能列表。'))+
-    area('resume',t('Resume text · optional','简历原文 · 选填'))+'<div class="actions">'+[0,1,2].map(i=>buttons('extract',t('Extract to ','提取到 ')+['A','B','C'][i],'','',i)).join('')+'</div>'+
-    [0,1,2].map(i=>'<div class="pair">'+field('name'+i,t('Profile ','技能组 ')+['A','B','C'][i],profiles[i]?.name||'',false,['Data analyst','Engineering','Operations'][i])+field('skills'+i,t('Skills, comma separated','技能，用逗号分隔'),profiles[i]?.terms.join(', ')||'',false,'SQL, Python')+'</div>').join('')+
-    '<details><summary>'+t('Local data & privacy','本地数据与隐私')+'</summary>'+help(t('Job descriptions and decisions are saved locally. AI review shares only the preview when you choose to send it. Searches contact only the boards you choose. Export excludes samples and profiles.','职位及投递记录保存在本地。只有点击发送才会向 AI 提交预览内容。查找职位只请求所选招聘平台。导出不包含示例和技能组。'))+buttons('export',t('Export jobs','导出职位'))+' '+buttons('erase',t('Clear all data','清空本地数据'),'','danger')+'</details>';
+    body=profileBody();
   }else if(kind==='find'){
     title=t('Find jobs','查找职位');
     body=help(t('Read public company boards directly. Select sources and narrow the titles before importing. Locations may include other countries.','直接从公司公开招聘平台读取。选择来源，并按职位名筛选。结果可能包含其他国家。'))+
-    boards.map(([id,name],i)=>'<label class="tick"><input type="checkbox" name="board" value="'+i+'" '+((savedSearch?savedSearch.board.includes(String(i)):i===0)?'checked':'')+'>'+name+' · '+id.split(':')[0]+'</label>').join('')+
+    '<input type="search" id="companySearch" aria-label="Company" placeholder="'+t('Filter companies','搜索公司')+'"><div class="companies">'+boards.map(([id,name],i)=>'<label class="tick"><input type="checkbox" name="board" value="'+i+'" '+((savedSearch?.chosen?savedSearch.chosen.includes(id):savedSearch?.board?savedSearch.board.includes(String(i)):i===0)?'checked':'')+'>'+name+' · '+id.split(':')[0]+'</label>').join('')+'</div>'+
     field('custom',t('Another board · optional','其他招聘来源 · 选填'),savedSearch?.custom||'',false,'greenhouse:company, lever:company')+
     field('title',t('Title contains any of · optional','职位名包含任意词 · 选填'),savedSearch?.title||'',false,'analyst, engineer, design')+
     field('locations',t('Location contains any of · optional','地点包含任意词 · 选填'),savedSearch?.locations||'',false,'Remote, Seattle, San Diego')+
@@ -32,18 +29,28 @@ function dialog(kind){
   }else if(kind==='filter'){
     title=t('Filter jobs','筛选职位');
     body='<label>'+t('Work authorization wording','工作授权相关措辞')+'<select name="filter"><option value="">'+t('Show all','全部显示')+'</option>'+Object.entries(labels()).map(([k,v])=>'<option value="'+k+'" '+(filter===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+help(t('These hints come from the job text. No roles are excluded by default.','这些提示来自职位原文，默认不会排除任何岗位。'));
+    body+=field('minimum',t('Minimum local fit · 0–100','最低本地估分 · 0–100'),String(minScore));
     submit=t('Apply filter','应用筛选');
   }else if(kind==='erase'){
     title=t('Clear all local data?','清空所有本地数据？');body=help(t('This removes all imported jobs, decisions and skill sets from this workspace. This cannot be undone.','这将永久删除当前工作区中的职位、投递记录和技能组。'));submit=t('Delete all','确认清空');
   }
-  $('form').innerHTML='<div class="row"><h2>'+title+'</h2><button type="button" data-a="close" class="flat" aria-label="Close">'+icon('close')+'</button></div>'+body+'<div id="error" role="alert"></div><div class="actions">'+buttons('close',t('Cancel','取消'),'','flat')+'<button class="primary" id="submit">'+submit+'</button></div>';
+  $('form').innerHTML='<div class="row"><h2>'+title+'</h2><button type="button" data-a="close" class="flat" aria-label="Close">'+icon('close')+'</button></div>'+body+'<div id="error" role="alert"></div><div class="actions">'+buttons('close',t('Cancel','取消'),'','flat')+(kind==='profile'&&localApp?buttons('saveSearch',t('Save & search','保存并找岗'),'search','primary'):'')+'<button class="'+(kind==='profile'?'':'primary')+'" id="submit">'+submit+'</button></div>';
   if(!$('modal').open)$('modal').showModal();
+  $('modal').classList.toggle('wide',kind==='profile'||kind==='find');
+  if(kind==='profile'){
+    for(const input of $('form').querySelectorAll('[data-doc]'))input.onchange=()=>loadDocument(input);
+    $('form').oninput=suggest;suggest();
+  }else $('form').oninput=null;
+  if(kind==='find')$('companySearch').oninput=e=>{
+    for(const label of $('form').querySelectorAll('.companies label'))
+      label.style.display=lower(label.textContent).includes(lower(e.target.value))?'':'none';
+  };
   if(kind==='add')$('file').onchange=importFile;
 }
-function reset(){q=loc=filter=current='';shown=30;document.body.classList.remove('open')}
+function reset(){minScore=0;q=loc=filter=current='';shown=30;document.body.classList.remove('open')}
 function finish(){save();$('modal').close();render()}
 function addItems(jobs){
-  const before=real.length;real=merge(real,jobs);demo=false;tab='inbox';reset();
+  recentOnly=false;const before=real.length;real=merge(real,jobs);demo=false;tab='inbox';reset();
   current=jobs.find(j=>real.find(x=>j.id===x.id)?.status==='inbox')?.id||'';
   finish();toast(t('New jobs added: ','新增职位 ')+(real.length-before)+t(' · Overview updated',' · 清单已更新'));
 }
@@ -97,7 +104,7 @@ async function find(data){
     $('error').textContent=msg||t('No matches. Try broader title keywords.','没有匹配项，请放宽职位关键词。');return
   }
   if(persisted)$('notice').textContent=(count>100?t('Imported the first 100 matches. Narrow your search. ','已导入前 100 条，建议缩小范围。 '):'')+msg;
-  savedSearch={locations:clean(data.get('locations')),board:data.getAll('board'),title:clean(data.get('title')),custom:clean(data.get('custom')),time:Date.now()};
+  savedSearch={chosen:data.getAll('board').map(i=>boards[i][0]),locations:clean(data.get('locations')),board:data.getAll('board'),title:clean(data.get('title')),custom:clean(data.get('custom')),time:Date.now()};
   addItems(jobs)
 }
 $('modal').onclose=()=>{reviewRequest++;preview='';request++;$('form').innerHTML=''};
@@ -107,13 +114,10 @@ $('form').onsubmit=async e=>{
   const data=new FormData(e.target),obj=Object.fromEntries(data);
   try{
     if(mode==='find')return await find(data);
-    if(mode==='profile'){
-      profiles=[0,1,2].map(i=>({name:clean(obj['name'+i]).slice(0,55)||'ABC'[i],terms:split(obj['skills'+i]).filter(x=>x.length<=70).slice(0,80)})).filter(v=>v.terms.length);
-      current='';
-    }
+    if(mode==='profile')return commitProfile(false);
     if(mode==='add')return addItems([normalize(obj,'Manual')]);
-    if(mode==='filter')filter=obj.filter;
-    if(mode==='erase'){example.forEach(j=>j.status='inbox');profiles=[];real=[];demo=false;savedSearch=null;tab='inbox';reset();if(persisted)$('notice').textContent=''}
+    if(mode==='filter'){filter=obj.filter;minScore=Math.min(100,Math.max(0,Number(obj.minimum)||0))}
+    if(mode==='erase'){scan?.controller.abort();prefs={};recentOnly=false;example.forEach(j=>j.status='inbox');profiles=[];real=[];demo=false;savedSearch=null;tab='inbox';reset();if(persisted)$('notice').textContent=''}
     finish()
   }catch{$('error').textContent=mode==='find'?t('Choose 1–8 boards. Use greenhouse:slug, lever:slug or ashby:slug.','请选择 1–8 个来源，格式为 greenhouse:slug、lever:slug 或 ashby:slug。'):t('Check required fields and use an HTTPS link.','请检查必填项并使用 HTTPS 链接。')}
 };
@@ -125,6 +129,18 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,i=b.dataset.i;
   if(['profile','add','find','filter','erase'].includes(a))return dialog(a);
+  if(scan&&['profile','find','erase','add','batch','tailor','review'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
+  if(a==='discover')return discover();
+  if(a==='saveSearch')return commitProfile(true);
+  if(a==='scope'){recentOnly=!recentOnly;tab='inbox';demo=false;reset();return render()}
+  if(a==='connect')return checkConnection(b);
+  if(a==='batch')return batchView();
+  if(a==='tailor')return tailorView(view.find(j=>j.id===current));
+  if(a==='downloadDoc')return downloadDraft(b);
+  if(a==='clearResume'){
+    for(const key of ['skills','name','text'])$('form').elements[key+i].value='';
+    $('form').elements['keep'+i].checked=false;suggest();return
+  }
   if(a==='review')return reviewJob(view.find(j=>j.id===current));
   if(a==='run')return runReview(b);
   if(a==='copy'){
@@ -134,20 +150,15 @@ document.addEventListener('click',e=>{
   }
   if(a==='close')return $('modal').close();
   if(a==='back')return document.body.classList.remove('open');
-  if(a==='extract'){
-    const inputs=$('form').elements;
-    const found=skills.filter(k=>hasTerm(inputs.resume.value,k));
-    inputs['skills'+i].value=split([inputs['skills'+i].value,...found].join(',')).join(', ');
-    $('error').textContent=found.length?'':t('No common skills found. Enter keywords below.','未提取到技能，可在下方手动填写。');return
-  }
+  if(a==='extract')return extractSkills(i);
   if(a==='export'){
-    const x=document.createElement('a');x.download='shortlist-jobs.json';x.href=URL.createObjectURL(new Blob([JSON.stringify(real,null,2)],{type:'application/json'}));x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return
+    const x=document.createElement('a');x.download='shortlist-jobs.json';x.href=URL.createObjectURL(new Blob([JSON.stringify(real.map(({ai,...item})=>item),null,2)],{type:'application/json'}));x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return
   }
   if(a==='select'){current=view[i].id;document.body.classList.add('open');draw();if(matchMedia('(max-width:810px)').matches)scrollTo(0,0);return}
   if(a==='more'){shown+=30;return draw()}
-  if(a==='tab'){tab=i;reset()}
+  if(a==='tab'){tab=i;recentOnly=false;reset()}
   if(a==='reset')reset();
-  if(a==='switch'){demo=!demo;tab='inbox';reset();if(persisted)$('notice').textContent=''}
+  if(a==='switch'){recentOnly=false;demo=!demo;tab='inbox';reset();if(persisted)$('notice').textContent=''}
   if(a==='lang')zh=!zh;
   if(['apply','save','hide','restore'].includes(a)){
     const id=i!==''&&i!==undefined?view[i].id:current;

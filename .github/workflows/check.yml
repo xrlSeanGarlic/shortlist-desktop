@@ -33,6 +33,13 @@ jobs:
       - run: python -m unittest discover -s web -v
       - run: node --test web/test-core.cjs
       - run: python scripts/windows.py
+      - name: Exercise the portable app in Edge
+        shell: pwsh
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+          Expand-Archive dist/Shortlist-Windows-x64.zip -DestinationPath "Test build"
+          python -c "from scripts.sample_pdf import example; open('test.pdf','wb').write(example())"
+          node scripts/release_ui.cjs "Test build/Shortlist" discovery
       - uses: actions/upload-artifact@v7
         with:
           name: windows-portable

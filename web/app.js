@@ -26,7 +26,7 @@ function save(){
   if(!db){storageWarning();return}
   try{
     const tr=db.transaction('state','readwrite');tr.onabort=storageWarning;
-    tr.objectStore('state').put({real,profiles,zh,demo,savedSearch},'v1');
+    tr.objectStore('state').put(settings(),'v1');
   }catch{storageWarning()}
 }
 function start(){
@@ -37,7 +37,7 @@ function start(){
     r.onsuccess=()=>{
       db=r.result;
       const read=db.transaction('state').objectStore('state').get('v1');
-      read.onsuccess=()=>{if(read.result)({real,profiles,zh,demo,savedSearch}=read.result);render()};
+      read.onsuccess=()=>{if(read.result)restoreSettings(read.result);render()};
       read.onerror=()=>{storageWarning();render()};
     }
   }catch{storageWarning();render()}
@@ -50,11 +50,13 @@ function logo(j){
 function chip(s,k='',i=''){return '<span class="chip '+k+'">'+(i?icon(i,15):'')+esc(s)+'</span>'}
 function render(){
   document.documentElement.lang=zh?'zh-CN':'en';
-  all=(demo?example:real).map(j=>compare(j,profiles.length?profiles:demo?exampleProfile:[]));
+  const versions=profiles.length?profiles:demo?exampleProfile:[],roles=Match.targets(prefs,versions);
+  all=(demo?example:real).map(j=>evaluate(j,versions,roles));
+  drawDiscovery();
   $('nav').innerHTML=Object.entries(names()).map(([key,val])=>buttons('tab',val+'<span class="count">'+all.filter(j=>j.status===key).length+'</span>',key,'flat '+(key===tab?'active':''),key)).join('');
   $('tools').innerHTML=buttons('lang',zh?'EN':'中文','','flat')+buttons('profile',t('My profile','个人资料'),'profile');
-  $('title').innerHTML='<div><div class="ident"><h1>'+(tab==='inbox'?t('Job inbox','职位收件箱'):names()[tab])+'</h1>'+(demo?'<span class="demo">'+t('Sample jobs','示例职位')+'</span>':'')+'</div><div class="sub"><span id="amount"></span> · '+buttons('switch',demo?t('My jobs','我的职位'):t('View samples','查看示例'),'','flat active')+'</div></div><div class="row">'+buttons('add',t('Add job','添加职位'),'plus')+buttons('find',savedSearch?t('Run search','重新查找'):t('Find jobs','查找职位'),savedSearch?'refresh':'search','primary')+'</div>';
-  $('bar').innerHTML='<label class="in">'+icon('search',20)+'<input id="q" type="search" aria-label="Search" value="'+esc(q)+'" placeholder="'+t('Search by title, company or skill','搜索职位、公司或技能')+'"></label><label class="in">'+icon('pin',20)+'<input id="loc" type="search" aria-label="Location" value="'+esc(loc)+'" placeholder="'+t('City, state or remote','城市、州或远程')+'"></label>'+buttons('filter',t('Filters','筛选')+(filter?' · 1':''),'filter',filter?'active':'')+'<select id="order" aria-label="Sort"><option value="match">'+t('Skill overlap','技能匹配数')+'</option><option value="new">'+t('Recently added','最近添加')+'</option><option value="company">'+t('Company A–Z','公司名称')+'</option></select>';
+  $('title').innerHTML='<div><div class="ident"><h1>'+(tab==='inbox'?t('Job inbox','职位收件箱'):names()[tab])+'</h1>'+(demo?'<span class="demo">'+t('Sample jobs','示例职位')+'</span>':'')+'</div><div class="sub"><span id="amount"></span> · '+buttons('switch',demo?t('My jobs','我的职位'):t('View samples','查看示例'),'','flat active')+'</div></div><div class="row">'+buttons('add',t('Add job','添加职位'),'plus')+buttons('find',t('Select companies','选择公司'),'brief')+'</div>';
+  $('bar').innerHTML='<label class="in">'+icon('search',20)+'<input id="q" type="search" aria-label="Search" value="'+esc(q)+'" placeholder="'+t('Search by title, company or skill','搜索职位、公司或技能')+'"></label><label class="in">'+icon('pin',20)+'<input id="loc" type="search" aria-label="Location" value="'+esc(loc)+'" placeholder="'+t('City, state or remote','城市、州或远程')+'"></label>'+buttons('filter',t('Filters','筛选')+((filter||minScore)?' · 1':''),'filter',(filter||minScore)?'active':'')+'<select id="order" aria-label="Sort"><option value="match">'+t('Best fit','推荐顺序')+'</option><option value="ai">Codex</option><option value="new">'+t('Recently added','最近添加')+'</option><option value="company">'+t('Company A–Z','公司名称')+'</option></select>';
   $('order').value=order;
   for(const id of ['q','loc'])$(id).oninput=()=>{q=$('q').value;loc=$('loc').value;shown=30;draw()};
   $('order').onchange=()=>{order=$('order').value;draw()};
@@ -63,9 +65,9 @@ function render(){
 function welcome(){
   return '<section class="welcome"><div><span class="eyebrow">'+t('GET STARTED','开始使用')+'</span><h2>'+
     t('Build your first shortlist','建立你的第一份求职清单')+'</h2><p>'+
-    t('Pick an employer and search by role or location. You can also paste a job description to review it offline.',
-      '选择公司，按职位或地点查找岗位。也可以粘贴职位描述，离线查看技能匹配情况。')+'</p><div class="actions">'+
-    buttons('find',t('Find jobs','查找职位'),'search','primary')+buttons('switch',t('Explore samples','试用虚构示例'),'book')+
+    t('Add a resume or type your goals. Search across employers in one click, then review your shortlist before using any AI.',
+      '导入简历或填写求职方向，一键搜索公司招聘页。先查看本地推荐，再决定是否使用 AI。')+'</p><div class="actions">'+
+    buttons('profile',t('Add a resume','导入简历'),'profile','primary')+buttons('switch',t('Explore samples','试用虚构示例'),'book')+
     '</div></div><div class="steps">'+
     [['profile',t('Add your skills','填写个人技能'),t('Compare up to three skill profiles.','最多对比三组技能。')],
      ['filter',t('Review the evidence','核对职位要求'),t('Read authorization wording in context.','查看工作授权与赞助相关原文。')],
@@ -74,15 +76,23 @@ function welcome(){
      '</div></section>';
 }
 function draw(){
-  view=all.filter(j=>j.status===tab&&(!filter||filter===j.kind)&&lower(j.location).includes(lower(loc))&&lower([j.title,j.company,j.description].join(' ')).includes(lower(q)));
-  view.sort((a,b)=>order==='company'?a.company.localeCompare(b.company):order==='new'?b.when-a.when:b.found.length-a.found.length||b.when-a.when);
+  const recent=recentOnly&&savedSearch?.auto&&!demo&&tab==='inbox'?new Set(savedSearch.ids):null;
+  view=all.filter(j=>(!recent||recent.has(j.id))&&j.local>=minScore&&j.status===tab&&(!filter||filter===j.kind)&&lower(j.location).includes(lower(loc))&&lower([j.title,j.company,j.description].join(' ')).includes(lower(q)));
+  view.sort((a,b)=>order==='company'?a.company.localeCompare(b.company):order==='new'?b.when-a.when:(order==='ai'?((b.ai?.score??-1)-(a.ai?.score??-1)):0)||b.local-a.local||b.found.length-a.found.length||b.when-a.when);
   if(!view.slice(0,shown).some(j=>j.id===current))current=view[0]?.id||'';
   $('amount').textContent=t(view.length+' job'+(view.length===1?'':'s'),view.length+' 个职位')+(demo?t(' · Fictional',' · 虚构数据'):savedSearch?t(' · Last search ',' · 上次查找 ')+new Date(savedSearch.time).toLocaleDateString():'');
-  $('list').innerHTML=view.slice(0,shown).map((j,i)=>'<div class="job '+(j.id===current?'selected':'')+'" data-a="select" data-i="'+i+'" tabindex="0" role="group"><div class="who">'+logo(j)+'<div><h3>'+esc(j.title)+'</h3><div class="company">'+esc(j.company)+'</div></div></div>'+(tab==='saved'||tab==='inbox'?'<button class="flat save '+(tab==='saved'?'active':'')+'" type="button" data-i="'+i+'" data-a="save" aria-label="'+t(tab==='saved'?'Unsave':'Save',tab==='saved'?'取消收藏':'收藏')+'">'+icon('saved',21,tab==='saved')+'</button>':'')+'<div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div><div class="tags">'+(j.versions.length?chip(t(j.found.length+' skill'+(j.found.length===1?'':'s')+' matched','匹配 '+j.found.length+' 项技能'),j.found.length?'yes':'','bars'):'')+chip(j.kind==='unknown'?t('Sponsorship unclear','赞助未说明'):labels()[j.kind],j.kind)+'</div></div>').join('')+(view.length>shown?buttons('more',t('Show more','显示更多')):'');
-  if(!view.length)$('list').innerHTML='<div class="empty"><h3>'+t('No jobs here','没有符合条件的职位')+'</h3><p class="muted">'+t('Try another filter or add a listing.','请调整筛选条件或添加职位。')+'</p>'+((q||loc||filter)?buttons('reset',t('Clear filters','清除筛选')):buttons('find',savedSearch?t('Run search','重新查找'):t('Find jobs','查找职位'),savedSearch?'refresh':'search','primary'))+'</div>';
-  const first=!demo&&!real.length&&tab==='inbox'&&!q&&!loc&&!filter;
+  $('list').innerHTML=view.slice(0,shown).map((j,i)=>'<div class="job '+(j.id===current?'selected':'')+'" data-a="select" data-i="'+i+'" tabindex="0" role="group"><div class="who">'+logo(j)+'<div><h3>'+esc(j.title)+'</h3><div class="company">'+esc(j.company)+'</div></div></div>'+(tab==='saved'||tab==='inbox'?'<button class="flat save '+(tab==='saved'?'active':'')+'" type="button" data-i="'+i+'" data-a="save" aria-label="'+t(tab==='saved'?'Unsave':'Save',tab==='saved'?'取消收藏':'收藏')+'">'+icon('saved',21,tab==='saved')+'</button>':'')+'<div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div><div class="tags">'+badge(j)+chip(j.kind==='unknown'?t('Sponsorship unclear','赞助未说明'):labels()[j.kind],j.kind)+'</div></div>').join('')+(view.length>shown?buttons('more',t('Show more','显示更多')):'');
+  if(!view.length)$('list').innerHTML='<div class="empty"><h3>'+t('No jobs here','没有符合条件的职位')+'</h3><p class="muted">'+t('Try another filter or add a listing.','请调整筛选条件或添加职位。')+'</p>'+((q||loc||filter||minScore)?buttons('reset',t('Clear filters','清除筛选')):buttons('find',savedSearch?t('Run search','重新查找'):t('Find jobs','查找职位'),savedSearch?'refresh':'search','primary'))+'</div>';
+  const first=!demo&&!real.length&&tab==='inbox'&&!q&&!loc&&!filter&&!minScore&&!savedSearch;
   $('list').classList.toggle('first',first);
   if(first)$('list').innerHTML=welcome();
+  const old=$('batchBar');if(old)old.remove();
+  if(localApp&&view.length&&!demo){
+    const bar=document.createElement('div');bar.id='batchBar';bar.className='row';
+    bar.innerHTML='<span class="help">'+t('Sorted by ','当前排序 · ')+esc($('order').selectedOptions[0].textContent)+'</span>'+
+      buttons('batch',t('Rank with Codex','Codex 批量评分'),'bars');
+    $('bar').after(bar);
+  }
   detail(view.find(j=>j.id===current));
 }
 function detail(j){
@@ -93,9 +103,10 @@ function detail(j){
   el.innerHTML=buttons('back',t('Back to jobs','返回职位列表'),'inbox','flat back')+'<div class="who">'+logo(j)+'<div><h2>'+esc(j.title)+'</h2><div class="company">'+esc(j.company)+'</div></div></div><div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div>'+
   '<div class="actions">'+(url?'<a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t('Open posting','打开招聘页')+'</a>':'')+
   (tab==='inbox'?buttons('save',t('Save job','收藏职位'),'saved',url?'':'primary'):buttons('restore',t('Move to inbox','移回收件箱'),'inbox'))+
-  buttons('review',t('AI review','AI 分析'),'book')+(tab!=='applied'?buttons('apply',t('Mark applied','标记已投递'),'applied'):'')+(tab!=='hidden'?buttons('hide',t('Hide','隐藏'),'hidden','flat'):'')+'</div>'+
+  buttons('review',t('AI review','AI 分析'),'book')+(localApp&&!demo?buttons('tailor',t('Tailor resume','定制简历'),'profile'):'')+(tab!=='applied'?buttons('apply',t('Mark applied','标记已投递'),'applied'):'')+(tab!=='hidden'?buttons('hide',t('Hide','隐藏'),'hidden','flat'):'')+'</div>'+
+  aiEvidence(j)+explanation(j)+
   '<div class="section"><div class="row"><h3>'+t('Skill comparison','技能对照')+'</h3>'+buttons('profile',profileTitle,'profile','flat active')+'</div>'+
-  (j.versions.length?'<p class="help">'+esc(j.versions.map(v=>v.name+' · '+v.found.length+'/'+v.terms.length).join('   /   '))+'</p><div class="tags">'+j.found.map(s=>chip(s,'yes','check')).join('')+j.other.map(s=>chip(s)).join('')+'</div><p class="help">'+t('Green terms overlap with the first skill set shown. Gray terms are other keywords in the listing.','绿色表示与上方第一组技能重合，灰色是职位中的其他关键词。')+'</p>':'<p class="help">'+t('Add your skills to compare this description with your experience.','添加技能后即可与岗位描述对照。')+'</p>')+'</div>'+
+  (j.versions.length?'<p class="help">'+esc(j.versions.map(v=>v.name+' · '+v.points+'/100 ('+v.found.length+'/'+v.terms.length+')').join('   /   '))+'</p><div class="tags">'+j.found.map(s=>chip(s,'yes','check')).join('')+j.other.map(s=>chip(s)).join('')+'</div><p class="help">'+t('Green terms overlap with the first skill set shown. Gray terms are other keywords in the listing.','绿色表示与上方第一组技能重合，灰色是职位中的其他关键词。')+'</p>':'<p class="help">'+t('Add your skills to compare this description with your experience.','添加技能后即可与岗位描述对照。')+'</p>')+'</div>'+
   '<div class="section"><div class="row"><h3>'+t('Work authorization','工作授权')+'</h3>'+chip(labels()[j.kind],j.kind)+'</div>'+(j.hits.map(h=>'<blockquote class="quote">'+esc(h.s)+'</blockquote>').join('')||'<p class="help">'+t('No clear wording found. Confirm with the employer.','未识别到相关表述，请与雇主确认。')+'</p>')+'<p class="help">'+t('Keyword hints only. Check the full text before deciding.','仅为关键词提示，请结合原文判断。')+'</p></div>'+
   '<div class="section"><h3>'+t('Job description','职位描述')+'</h3><p class="help">'+(demo?t('Fictional example','虚构示例'):esc(j.source)+' · '+t('Added ','添加于 ')+new Date(j.when).toLocaleDateString()+(url?' · '+esc(new URL(url).hostname):'')+' · '+t('Verify availability','请核实是否仍在招'))+'</p><p class="jd">'+esc(j.description)+'</p>'+(j.truncated?'<p>'+t('Text shortened. Read the full posting.','内容已截短，请阅读招聘页全文。')+'</p>':'')+'</div>';
 }

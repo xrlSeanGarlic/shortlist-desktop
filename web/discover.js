@@ -1,0 +1,208 @@
+'use strict';
+let prefs={}, recentOnly=false, scan=null, minScore=0;
+const settings=()=>({real,profiles,zh,demo,savedSearch,prefs});
+function restoreSettings(data){
+  ({real,profiles,zh,demo,savedSearch,prefs={}}=data);
+  recentOnly=!!(savedSearch?.auto&&!demo);
+}
+function evaluate(j, versions, roles){
+  return Match.score(compare(j,versions),prefs,versions,roles);
+}
+function badge(j){
+  if(!j.versions.length)return '';
+  const tag=j.recommend?' · '+(j.recommend.name):'';
+  return chip(t('Fit ','匹配 ')+j.local+tag,'blue')+(j.ai?chip('Codex '+j.ai.score,'yes'):'');
+}
+function explanation(j){
+  if(!j.versions.length)return '';
+  const p=j.parts,v=j.versions[0];
+  return '<div class="breakdown"><strong>'+esc(j.recommend?t('Suggested resume · ','推荐简历 · ')+v.name:
+      t('No shared skills yet','未发现重合技能'))+'</strong><b>'+j.local+'/100</b></div>'+
+    '<div class="meter"><span style="width:'+j.local+'%"></span></div>'+
+    help(t('Skills '+v.skill+' · Role '+p.goal+' · Location '+p.region+' · Level '+p.level+' · Sponsorship −'+p.risk,
+           '技能 '+v.skill+' · 职位 '+p.goal+' · 地点 '+p.region+' · 级别 '+p.level+' · 赞助风险 −'+p.risk))+
+    help(t('Local estimate, not interview odds. Unspecified preferences receive neutral points.',
+           '本地规则估分，不代表面试概率。未填写的偏好按中性分计算。'));
+}
+function profileBody(){
+  const fields=[0,1,2].map(i=>{
+    const p=profiles[i]||{};
+    return '<details class="resume" '+(i===0?'open':'')+'><summary>'+('ABC'[i])+' · '+
+      esc(p.name||t('Add a resume','添加简历'))+'</summary>'+
+      (localApp?'<label>'+t('Import PDF or Word (.docx)','导入 PDF 或 Word (.docx)')+
+        '<input type="file" accept=".pdf,.docx" data-doc="'+i+'"></label>':'')+
+      area('text'+i,t('Resume text · edit or remove personal details','简历文字 · 可编辑或删除个人信息'),p.text||'')+
+      '<div class="actions">'+buttons('extract',t('Extract skills','提取技能'),'','',i)+buttons('clearResume',t('Clear this resume','清除此简历'),'','flat',i)+'</div>'+
+      field('name'+i,t('Resume name','简历名称'),p.name||'',false,['Data Analyst','Engineering','Operations'][i])+
+      field('skills'+i,t('Skills · comma separated','技能 · 用逗号分隔'),p.terms?.join(', ')||'',false,'SQL, Python')+
+      '<label class="tick"><input type="checkbox" name="keep'+i+'" '+(p.text?'checked':'')+'>'+
+      t('Save this text on this device for tailoring','在本机保存此简历原文，供后续定制')+'</label></details>';
+  }).join('');
+  return help(t('Import a text-based PDF or DOCX up to 6 MB. Check the extracted text and keywords. Scans and older .doc files need pasted text.',
+    '支持 6 MB 以内的文字 PDF 或 DOCX。请核对提取结果。扫描件和旧版 .doc 请粘贴文字。'))+fields+
+    '<div class="section"><h3>'+t('Search preferences','求职偏好')+'</h3>'+
+    field('roles',t('Target roles · blank to suggest from skills','目标职位 · 留空则根据技能推断'),(prefs.roles||[]).join(', '),false,'Data Analyst, Data Scientist')+
+    '<p class="help" id="inferred"></p>'+
+    field('places',t('Locations · blank for worldwide','地点 · 留空代表全球'),(prefs.locations||[]).join(', '),false,'California, Seattle, Remote')+
+    '<label class="tick"><input type="checkbox" name="early" '+(prefs.early?'checked':'')+'>'+t('Prioritize early-career jobs','优先考虑初级岗位')+'</label>'+
+    '<label class="tick"><input type="checkbox" name="sponsor" '+(prefs.sponsor?'checked':'')+'>'+t('Lower priority for explicit sponsorship restrictions','降低明确限制签证赞助的岗位优先级')+'</label></div>'+
+    help(t('Saved data is unencrypted on this computer. Searching sends no resume to employers. Skills and preferences are kept even if you discard the text.',
+    '数据以明文保存在本机。搜索不会把简历发给公司。即使不保留原文，也会保存技能和偏好。'))+
+    (localApp?buttons('connect',t('Check Codex connection','检查 Codex 连接'))+'<div id="connection" role="status"></div>':'')+
+    '<details><summary>'+t('Local data & privacy','本地数据与隐私')+'</summary>'+help(t('Export excludes profiles and AI output. Clearing removes saved profiles, jobs and decisions.','导出不含简历及 AI 结果。清空会移除全部简历、职位和状态。'))+
+    buttons('export',t('Export jobs','导出职位'))+' '+buttons('erase',t('Clear all data','清空本地数据'),'','danger')+'</details>';
+}
+function readProfiles(){
+  const f=$('form').elements;
+  return [0,1,2].map(i=>{
+    const text=f['text'+i].value.trim();
+    const terms=split(f['skills'+i].value).filter(x=>x.length<=70).slice(0,80);
+    return {name:clean(f['name'+i].value).slice(0,55)||'ABC'[i], terms, text:f['keep'+i].checked?text:''};
+  }).filter(p=>p.terms.length||p.text);
+}
+function suggest(){
+  const hint=$('inferred');
+  if(!hint)return;
+  const terms=Match.infer(readProfiles());
+  hint.textContent=terms.length?t('Suggestions · ','推断职位 · ')+terms.join(', '):t('Add skills or specify roles, e.g. data analyst.','可填写英文目标岗位，如 data analyst，或先导入简历。');
+}
+function extractSkills(i,replace=false){
+  const f=$('form').elements;
+  const found=skills.filter(k=>hasTerm(f['text'+i].value,k));
+  f['skills'+i].value=split([replace?'':f['skills'+i].value,...found].join(',')).join(', ');
+  $('error').textContent=found.length?'':t('No common skills found. Add your own terms.','未提取到常用技能，请手动添加。');
+  suggest();
+}
+async function loadDocument(input){
+  const file=input.files[0],i=input.dataset.doc;
+  if(!file)return;
+  const form=$('form'), label=input.closest('label');
+  const note=document.createElement('p'); note.className='help';label.after(note);
+  note.textContent=t('Reading locally…','正在本机读取…');
+  for(const el of form.querySelectorAll('input[type=file],#submit,[data-a="saveSearch"]'))el.disabled=true;
+  try{
+    if(file.size>6291456||!/\.(docx|pdf)$/i.test(file.name))throw Error();
+    const content=await new Promise((yes,no)=>{
+      const reader=new FileReader();
+      reader.onload=()=>yes(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(file);
+    });
+    const result=await rpc('extract',{kind:file.name.split('.').pop().toLowerCase(),content});
+    if(!input.isConnected)return;
+    form.elements['text'+i].value=result.text;
+    extractSkills(i,true);
+    note.textContent=t('Text loaded. Verify the reading order and skills below.','已读取，请核对文字顺序和技能。');
+  }catch{
+    note.className='danger';note.textContent=t('Use an unlocked text PDF (up to 15 pages) or DOCX under 6 MB and 30,000 characters. You can also paste text.','请使用未加密文字 PDF（最多 15 页）或 DOCX，限 6 MB、3 万字符。也可以粘贴原文。');
+  }finally{
+    if(input.isConnected)for(const el of form.querySelectorAll('input[type=file],#submit,[data-a="saveSearch"]'))el.disabled=false;
+    input.value='';
+  }
+}
+function commitProfile(searchNow){
+  const f=$('form').elements;
+  for(const i of [0,1,2])if(f['text'+i].value.trim()&&!f['skills'+i].value.trim())extractSkills(i);
+  const next=readProfiles(), goals={roles:split(f.roles.value),locations:split(f.places.value),early:f.early.checked,sponsor:f.sponsor.checked};
+  if([goals.roles,goals.locations].some(a=>a.length>30||a.some(x=>x.length>100))||next.some(p=>p.text.length>30000)){
+    $('error').textContent=t('Limit each list to 30 terms of 100 characters, and each resume to 30,000 characters.','每栏最多 30 个关键词，每个词 100 字，每份简历最多 3 万字符。');return;
+  }
+  if(searchNow&&!Match.targets(goals,next).length){
+    $('error').textContent=t('Please add a target title or skills for discovery.','请添加目标岗位或技能后再搜索。');return;
+  }
+  if(JSON.stringify(next)!==JSON.stringify(profiles)||JSON.stringify(prefs)!==JSON.stringify(goals)){
+    for(const j of real)delete j.ai;
+    recentOnly=false;
+  }
+  profiles=next;prefs=goals;current='';finish();
+  if(searchNow)discover();
+}
+function portalLinks(){
+  const roles=Match.targets(prefs,profiles);
+  const role=roles[0]||'',place=prefs.locations?.[0]||'';
+  return '<details class="outside"><summary>'+t('Search LinkedIn, Indeed, Handshake & company sites','扩展到 LinkedIn、Indeed、Handshake 和公司官网')+'</summary>'+
+    '<div class="pair">'+field('outsideRole',t('Role','职位'),role)+field('outsidePlace',t('Location','地点'),place)+'</div>'+
+    '<div class="actions" id="portals"></div>'+help(t('These links open separate searches. Handshake may require sign-in and a location filter. Use Add job to include a posting here.','在外部页面搜索。Handshake 可能要求登录及另选地点。用「添加职位」将找到的岗位加入清单。'))+'</details>';
+}
+function refreshLinks(){
+  const x=$('portals');if(!x)return;
+  x.innerHTML=Match.links(document.querySelector('[name=outsideRole]').value,document.querySelector('[name=outsidePlace]').value)
+    .map(([name,url])=>'<a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+'</a>').join('');
+}
+function drawDiscovery(){
+  const top=$('discovery');if(!localApp){top.hidden=true;return}
+  top.hidden=false;
+  const roles=Match.targets(prefs,profiles), places=prefs.locations||[];
+  const auto=savedSearch?.auto;
+  top.innerHTML='<section class="searchCard"><div class="row"><div class="searchText"><strong>'+
+    esc(roles.length?roles.slice(0,3).join(' · ')+(roles.length>3?' +'+(roles.length-3):''):t('Find jobs from your resume','根据简历找工作'))+'</strong>'+
+    '<div class="help">'+esc(places.join(', ')||t('Worldwide','全球'))+' · '+directory.length+t(' employers',' 家公司')+
+    (prefs.early?t(' · Early career',' · 初级优先'):'')+'</div></div><div class="actions">'+
+    buttons('profile',t('Edit preferences','编辑偏好'),'','flat')+
+    buttons('discover',scan?t('Stop & keep results','停止并保留结果'):t('Find my matches','一键找岗'),scan?'close':'search','primary')+'</div></div>'+
+    '<div id="progress" role="status"></div>'+
+    (!scan&&auto?'<div class="summary"><span>'+esc(searchSummary(savedSearch))+'</span>'+
+      buttons('scope',recentOnly?t('Show all jobs','显示全部职位'):t('Latest search only','仅看上次结果'),'','flat')+'</div>'+
+      (savedSearch.failed?.length?'<details><summary>'+t('Unavailable sources','未能读取的来源')+'</summary>'+esc(savedSearch.failed.join(', '))+'</details>':''):'')+
+    portalLinks()+'</section>';
+  refreshLinks();top.oninput=refreshLinks;
+  if(scan)report(scan);
+}
+function searchSummary(s){
+  return t('Last search · '+s.success+'/'+directory.length+' employers read · '+s.ids.length+' shortlisted'+(s.stopped?' · stopped':''),
+    '上次搜索 · 成功读取 '+s.success+'/'+directory.length+' 家 · 入选 '+s.ids.length+' 条'+(s.stopped?' · 已停止':''));
+}
+function report(s){
+  const box=$('progress');if(!box)return;
+  box.innerHTML='<progress max="'+directory.length+'" value="'+s.done+'"></progress><span class="help">'+
+    esc(t('Checked '+s.done+'/'+directory.length+' · '+s.matches+' matches · '+s.failed.length+' unavailable',
+      '已检查 '+s.done+'/'+directory.length+' 家 · 匹配 '+s.matches+' 条 · 失败 '+s.failed.length+' 家'))+'</span>';
+}
+async function discover(){
+  if(scan){scan.controller.abort();return}
+  const roles=Match.targets(prefs,profiles);
+  if(!roles.length)return dialog('profile');
+  const versions=profiles, goals=prefs, places=Match.places(goals.locations||[]);
+  const s=scan={controller:new AbortController(),done:0,matches:0,failed:[],success:0};
+  drawDiscovery();
+  const pending=directory.slice(), top=new Map();
+  const tracked=new Set(real.filter(j=>j.status!=='inbox').map(j=>j.id));
+  async function worker(){
+    while(pending.length&&!s.controller.signal.aborted){
+      const [board,company]=pending.shift();
+      const controller=new AbortController(),stop=()=>controller.abort();
+      const timer=setTimeout(stop,45000);
+      s.controller.signal.addEventListener('abort',stop,{once:true});
+      try{
+        const data=await rpc('board',{board,titles:roles,locations:places.length<=40?places:[]},controller.signal);
+        for(const row of data){
+          if(!Match.locationOK(row.location,places))continue;
+          const j=normalize({...row,company},board);
+          if(tracked.has(j.id))continue;
+          const rated=evaluate(j,versions,roles);
+          top.set(j.id,{j,points:rated.local,tie:rated.found.length});
+          s.matches++;
+        }
+        if(top.size>150){
+          for(const item of [...top.values()].sort(best).slice(120))top.delete(item.j.id);
+        }
+        s.success++;
+      }catch{if(!s.controller.signal.aborted)s.failed.push(company)}
+      finally{
+        clearTimeout(timer);s.controller.signal.removeEventListener('abort',stop);
+        if(!s.controller.signal.aborted)s.done++;
+        report(s);
+      }
+    }
+  }
+  function best(a,b){return b.points-a.points||b.tie-a.tie||a.j.company.localeCompare(b.j.company)||a.j.id.localeCompare(b.j.id)}
+  await Promise.all(Array.from({length:4},worker));
+  scan=null;
+  if(versions!==profiles||goals!==prefs){render();return toast(t('Preferences changed. Run a new search.','偏好已变，请重新搜索。'))}
+  if(!s.success){drawDiscovery();return toast(t('Nothing read. Your inbox is unchanged. Check the connection.','没有成功读取，原清单已保留，请检查网络。'))}
+
+  const ranked=[...top.values()].sort(best).map(x=>x.j);
+  const jobs=ranked.filter(j=>!real.some(old=>old.id===j.id&&old.status!=='inbox')).slice(0,100);
+  real=merge(real,jobs);
+  savedSearch={auto:true,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:s.controller.signal.aborted};
+  demo=false;tab='inbox';recentOnly=true;order='match';reset();save();render();
+  if(!jobs.length)toast(t('No new inbox matches. Try broader roles or locations.','没有可加入收件箱的匹配岗位，请放宽地点或职位关键词。'));
+}
