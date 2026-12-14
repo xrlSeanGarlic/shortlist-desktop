@@ -1,0 +1,136 @@
+"""Public posting adapters adapted from Job Search Skill (MIT)."""
+from html import unescape
+from html.parser import HTMLParser
+import json
+import re
+import subprocess
+import tempfile
+import os
+from pathlib import Path
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def get_json(url):
+    request = Request(url, headers={'User-Agent': 'ShortlistDesktop/0.2', 'Accept': 'application/json'})
+    with build_opener(NoRedirect).open(request, timeout=15) as response:
+        raw = response.read(20_000_001)
+        if len(raw) > 20_000_000:
+            raise ValueError('Response too large')
+    return json.loads(raw)
+
+
+class Text(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self.hidden += 1
+        if tag in ('p', 'br', 'li', 'div', 'h1', 'h2', 'h3'):
+            self.parts.append('\n')
+
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self.hidden = max(0, self.hidden - 1)
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def plain(value):
+    parser = Text()
+    parser.feed(unescape(value or ''))
+    parser.close()
+    return '\n'.join(line.strip() for line in ''.join(parser.parts).splitlines() if line.strip())
+
+
+def board_jobs(board, get):
+    if not re.fullmatch(r'(greenhouse|lever|ashby):[A-Za-z0-9_-]{1,70}', board):
+        raise ValueError('Invalid board')
+    provider, slug = board.split(':')
+    if provider == 'greenhouse':
+        data = get(f'https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true')
+        for x in data['jobs']:
+            yield (x['title'], x['absolute_url'], (x.get('location') or {}).get('name'),
+                   plain(x.get('content')), '')
+    elif provider == 'ashby':
+        data = get(f'https://api.ashbyhq.com/posting-api/job-board/{slug}')
+        for x in data['jobs']:
+            if x.get('isListed') is not False:
+                loc = (x.get('location') or '') + (' · Remote' if x.get('isRemote') else '')
+                yield (x['title'], x['jobUrl'], loc, x.get('descriptionPlain') or
+                       plain(x.get('descriptionHtml')), x.get('applyUrl'))
+    else:
+        for offset in range(0, 2000, 100):
+            page = get(f'https://api.lever.co/v0/postings/{slug}?mode=json&limit=100&skip={offset}')
+            for x in page:
+                desc = [x.get('descriptionPlain') or plain(x.get('description'))]
+                for group in x.get('lists') or []:
+                    desc.extend([group.get('text') or '', plain(group.get('content'))])
+                desc.append(x.get('additionalPlain') or plain(x.get('additional')))
+                yield (x['text'], x['hostedUrl'], (x.get('categories') or {}).get('location'),
+                       '\n'.join(desc).strip(), x.get('applyUrl'))
+            if len(page) < 100:
+                break
+
+
+def search(board, keywords, locations, get=get_json):
+    for terms in (keywords, locations):
+        if not isinstance(terms, list) or len(terms) > 40 or any(
+                not isinstance(x, str) or len(x) > 160 for x in terms):
+            raise ValueError('Invalid terms')
+    result = []
+    for title, url, loc, desc, apply in board_jobs(board, get):
+        if not title or not url or not desc.strip() or not url.startswith('https://'):
+            continue
+        if keywords and not any(x.casefold() in title.casefold() for x in keywords):
+            continue
+        if locations and not any(x.casefold() in (loc or '').casefold() for x in locations):
+            continue
+        result.append(dict(title=title, listing_url=url, location=loc or '',
+                           description=desc[:60001], apply_url=apply or ''))
+        if len(result) == 101:
+            break
+    return result
+
+
+def codex_path():
+    # Only select a CLI installed on PATH, never an executable in the extraction folder.
+    for entry in os.get_exec_path():
+        path = Path(entry)
+        if not path.is_absolute() or path.resolve() == Path.cwd().resolve():
+            continue
+        for name in (['codex.exe', 'codex.cmd'] if os.name == 'nt' else ['codex']):
+            exe = path / name
+            if exe.is_file() and os.access(exe, os.X_OK):
+                return str(exe)
+    return None
+
+
+def review(prompt):
+    """One user-initiated, read-only CLI request. No login tokens handled here."""
+    cli = codex_path()
+    if not cli:
+        raise FileNotFoundError('Codex CLI')
+    if not isinstance(prompt, str) or not 1 <= len(prompt) <= 36000:
+        raise ValueError('Invalid input')
+    flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+    with tempfile.TemporaryDirectory(prefix='Shortlist-') as tmp:
+        run = subprocess.run(
+            [cli, 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
+             '--sandbox', 'read-only', '-c', 'web_search="disabled"',
+             '-c', 'features.shell_tool=false', '-'],
+            cwd=tmp, input=prompt.encode('utf-8'), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=120, check=True, creationflags=flags)
+    out = run.stdout.decode('utf-8', errors='replace').strip()
+    if not out:
+        raise RuntimeError('No result')
+    return out[:24000]

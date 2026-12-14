@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.db
+.env
+.env.*
+.venv/
+dist/
+web/Shortlist.html
+.job-search/
+.jobmatch/
+*.log
+*.pem
+*.jsonl
+*.docx
+*.pdf
