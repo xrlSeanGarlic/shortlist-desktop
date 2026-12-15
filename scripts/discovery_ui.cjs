@@ -5,6 +5,23 @@ module.exports=async(browser,session,save)=>{
   await session(browser,async page=>{
     const by=a=>page.locator('[data-a="'+a+'"]').first();
     await page.route("**/connection",r=>r.fulfill({json:{state:"ready",version:"fixture"}}));
+    await page.route("**/configure",r=>r.fulfill({json:{state:"authorizing"}}));
+    await page.route("**/discovery",async r=>{
+      assert.deepEqual(r.request().postDataJSON(),{roles:['data analyst']});
+      await new Promise(done=>setTimeout(done,1500));
+      const lead={company:'extra',url:'https://jobs.lever.co/extra',board:'lever:extra',source:'https://news.ycombinator.com/item?id=12345678',relevant:true};
+      return r.fulfill({json:{leads:[lead,lead,{...lead,board:'greenhouse:figma'}]}});
+    });
+    await page.route("**/remote",r=>{
+      assert.deepEqual(r.request().postDataJSON(),{role:'data analyst'});
+      const row={title:"Data Analyst",company:"Example",listing_url:"https://himalayas.app/example",
+        apply_url:"https://himalayas.app/example/apply",description:"SQL",location:"Remote · Germany",expires:Date.now()+30000};
+      return r.fulfill({json:[row,row]});
+    });
+    await page.route("**/scout",r=>{
+      assert.deepEqual(r.request().postDataJSON(),{role:'data analyst',place:'California',platform:'LinkedIn'});
+      return r.fulfill({json:[{company:'Example',title:'Data Analyst',url:'https://www.linkedin.com/jobs/view/123456789'}]});
+    });
     await page.route("**/board",r=>{
       count++;
       const input=r.request().postDataJSON();
@@ -35,12 +52,22 @@ module.exports=async(browser,session,save)=>{
     await page.locator('[name=places]').fill('California');
     await page.locator('[name=name0]').fill('Data Analyst');
     await page.locator('[name=roles]').fill('Data Analyst');
+    await by('configure').click();
+    await page.locator('#connection').getByText(/Test model/).waitFor();
     console.log('PDF loaded into profile');
     await save(page,'[data-a=saveSearch]');
     await page.locator('.summary').waitFor({timeout:40000});
-    assert.equal(count,100);assert.equal(reviewCount,0);
+    assert.equal(count,101);assert.equal(reviewCount,0);
     assert.equal(await page.locator('.job').count(),4);
-    assert.ok((await page.locator('.summary').innerText()).includes('99/100'));
+    assert.ok((await page.locator('.summary').innerText()).includes('100/101'));
+    await by('careers').click();
+    await page.locator('#links').getByText('Board read').first().waitFor();
+    await page.locator('#form [data-a=close]').first().click();
+    await by('scout').click();
+    await page.locator('#lookup').click();
+    await page.locator('#leads').getByText(/Example/).waitFor();
+    await page.locator('#form [data-a=close]').first().click();
+    console.log("Setup, new boards, duplicate filtering and opt-in web search passed");
     await page.locator('#discovery .outside summary').click();
     assert.equal(await page.locator('#portals a').count(),4);
     await by('batch').click();

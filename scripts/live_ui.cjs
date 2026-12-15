@@ -5,7 +5,7 @@ module.exports=async(browser,session,save)=>{
   await session(browser,async page=>{
     page.on("request",r=>{
       if(r.url().endsWith('/board'))attempted++;
-      if(r.url().endsWith('/review'))model++;
+      if(/\/(review|scout|configure)$/.test(r.url()))model++;
     });
     page.on('response',r=>{if(r.url().endsWith('/board')&&r.ok())good++});
     await page.locator('#discovery [data-a=discover]').click();
@@ -17,7 +17,7 @@ module.exports=async(browser,session,save)=>{
     await page.locator('.summary').waitFor({timeout:270000});
     console.log(await page.locator('.summary').innerText());
     console.log('Live discovery:',attempted,'boards attempted,',good,'responses,',model,'AI requests');
-    assert.equal(attempted,100);assert.equal(model,0);
+    assert.ok(attempted>=100&&attempted<=140);assert.equal(model,0);
     assert.ok(good>0);
     const cards=page.locator('.job');
     assert.ok(await cards.count()>0);

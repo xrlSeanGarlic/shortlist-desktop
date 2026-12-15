@@ -110,14 +110,14 @@ async function find(data){
 $('modal').onclose=()=>{reviewRequest++;preview='';batch=null;request++;$('form').innerHTML=''};
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  if(mode==='review'||mode==='alerts')return;
+  if(mode==='leads'||mode==='review'||mode==='alerts')return;
   const data=new FormData(e.target),obj=Object.fromEntries(data);
   try{
     if(mode==='find')return await find(data);
     if(mode==='profile')return commitProfile(false);
     if(mode==='add')return addItems([normalize(obj,'Manual')]);
     if(mode==='filter'){filter=obj.filter;minScore=Math.min(100,Math.max(0,Number(obj.minimum)||0))}
-    if(mode==='erase'){scan?.controller.abort();prefs={};recentOnly=false;example.forEach(j=>j.status='inbox');profiles=[];real=[];demo=false;savedSearch=null;tab='inbox';reset();if(persisted)$('notice').textContent=''}
+    if(mode==='erase'){scan?.controller.abort();prefs={};knownBoards=[];careerPages=[];extended=true;recentOnly=false;example.forEach(j=>j.status='inbox');profiles=[];real=[];demo=false;savedSearch=null;tab='inbox';reset();if(persisted)$('notice').textContent=''}
     finish()
   }catch{$('error').textContent=mode==='find'?t('Choose 1–8 boards. Use greenhouse:slug, lever:slug or ashby:slug.','请选择 1–8 个来源，格式为 greenhouse:slug、lever:slug 或 ashby:slug。'):t('Check required fields and use an HTTPS link.','请检查必填项并使用 HTTPS 链接。')}
 };
@@ -128,7 +128,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,i=b.dataset.i;
-  if(scan&&['profile','find','erase','add','batch','tailor','review','complete'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
+  if(scan&&['profile','find','erase','add','batch','tailor','review','complete','scout'].includes(a))return toast(t('Stop discovery first to edit or review.','请先停止搜索再编辑或分析。'));
   if(['profile','add','find','filter','erase'].includes(a))return dialog(a);
   if(a==='alerts'&&!scan)return alertDialog();
   if(a==='alerts'&&scan)return toast(t('Stop discovery before importing.','请先停止搜索再导入。'));
@@ -136,6 +136,9 @@ document.addEventListener('click',e=>{
   if(a==='discover')return discover();
   if(a==='saveSearch')return commitProfile(true);
   if(a==='scope'){recentOnly=!recentOnly;tab='inbox';demo=false;reset();return render()}
+  if(a==='careers')return careersPanel();
+  if(a==='scout')return scoutPanel();
+  if(a==='configure')return checkConnection(b,true);
   if(a==='connect')return checkConnection(b);
   if(a==='batch')return batchView();
   if(a==='tailor')return tailorView(view.find(j=>j.id===current));
@@ -156,7 +159,7 @@ document.addEventListener('click',e=>{
   if(a==='back')return document.body.classList.remove('open');
   if(a==='extract')return extractSkills(i);
   if(a==='export'){
-    const x=document.createElement('a');x.download='shortlist-jobs.json';x.href=URL.createObjectURL(new Blob([JSON.stringify(real.map(({ai,...item})=>item),null,2)],{type:'application/json'}));x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return
+    const x=document.createElement('a');x.download='shortlist-jobs.json';x.href=URL.createObjectURL(new Blob([JSON.stringify(real.filter(j=>j.source!=='Himalayas').map(({ai,...item})=>item),null,2)],{type:'application/json'}));x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return
   }
   if(a==='select'){current=view[i].id;document.body.classList.add('open');draw();if(matchMedia('(max-width:810px)').matches)scrollTo(0,0);return}
   if(a==='more'){shown+=30;return draw()}

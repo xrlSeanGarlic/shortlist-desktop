@@ -49,6 +49,7 @@ function logo(j){
 }
 function chip(s,k='',i=''){return '<span class="chip '+k+'">'+(i?icon(i,15):'')+esc(s)+'</span>'}
 function render(){
+  real=real.filter(j=>!j.expires||j.expires>Date.now());
   document.documentElement.lang=zh?'zh-CN':'en';
   const versions=profiles.length?profiles:demo?exampleProfile:[],roles=Match.targets(prefs,versions);
   all=(demo?example:real).map(j=>evaluate(j,versions,roles));
@@ -101,10 +102,10 @@ function detail(j){
   let url=j.listing_url||j.apply_url;
   const profileTitle=profiles.length?t('Your skills','个人技能'):demo?t('Sample skills','示例技能'):t('Add skills','添加技能');
   el.innerHTML=buttons('back',t('Back to jobs','返回职位列表'),'inbox','flat back')+'<div class="who">'+logo(j)+'<div><h2>'+esc(j.title)+'</h2><div class="company">'+esc(j.company)+'</div></div></div><div class="meta">'+icon('pin',16)+esc(j.location||t('Unspecified','地点未说明'))+'</div>'+
-  '<div class="actions">'+(url?'<a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t('Open posting','打开招聘页')+'</a>':'')+
+  '<div class="actions">'+(j.source==='Himalayas'?outward(url,'Himalayas')+' <a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(j.apply_url)+'">'+t('Apply on Himalayas','通过 Himalayas 申请')+'</a>':url?'<a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t('Open posting','打开招聘页')+'</a>':'')+
   (tab==='inbox'?buttons('save',t('Save job','收藏职位'),'saved',url?'':'primary'):buttons('restore',t('Move to inbox','移回收件箱'),'inbox'))+
   (j.alert?buttons('complete',t('Add full description','补充职位详情'),'plus'):buttons('review',t('AI review','AI 分析'),'book')+(localApp&&!demo?buttons('tailor',t('Tailor resume','定制简历'),'profile'):''))+(tab!=='applied'?buttons('apply',t('Mark applied','标记已投递'),'applied'):'')+(tab!=='hidden'?buttons('hide',t('Hide','隐藏'),'hidden','flat'):'')+'</div>'+
-  (j.alert?help(t('Email headline only. Complete the posting before comparing resumes or sending it to AI.','目前只有邮件标题。请补全职位内容再匹配简历或调用 AI。')):aiEvidence(j)+explanation(j))+
+  (j.alert?help(t('Unverified headline only. Complete the posting before comparing resumes or sending it to AI.','目前只有待核实的职位标题。请补全职位内容再匹配简历或调用 AI。')):aiEvidence(j)+explanation(j))+
   '<div class="section"><div class="row"><h3>'+t('Skill comparison','技能对照')+'</h3>'+buttons('profile',profileTitle,'profile','flat active')+'</div>'+
   (j.versions.length?'<p class="help">'+esc(j.versions.map(v=>v.name+' · '+v.points+'/100 ('+v.found.length+'/'+v.terms.length+')').join('   /   '))+'</p><div class="tags">'+j.found.map(s=>chip(s,'yes','check')).join('')+j.other.map(s=>chip(s)).join('')+'</div><p class="help">'+t('Green terms overlap with the first skill set shown. Gray terms are other keywords in the listing.','绿色表示与上方第一组技能重合，灰色是职位中的其他关键词。')+'</p>':'<p class="help">'+t('Add your skills to compare this description with your experience.','添加技能后即可与岗位描述对照。')+'</p>')+'</div>'+
   '<div class="section"><div class="row"><h3>'+t('Work authorization','工作授权')+'</h3>'+chip(labels()[j.kind],j.kind)+'</div>'+(j.hits.map(h=>'<blockquote class="quote">'+esc(h.s)+'</blockquote>').join('')||'<p class="help">'+t('No clear wording found. Confirm with the employer.','未识别到相关表述，请与雇主确认。')+'</p>')+'<p class="help">'+t('Keyword hints only. Check the full text before deciding.','仅为关键词提示，请结合原文判断。')+'</p></div>'+

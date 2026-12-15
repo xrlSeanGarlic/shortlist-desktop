@@ -1,8 +1,8 @@
 'use strict';
 let prefs={}, recentOnly=false, scan=null, minScore=0;
-const settings=()=>({real,profiles,zh,demo,savedSearch,prefs});
+const settings=()=>({real,profiles,zh,demo,savedSearch,prefs,knownBoards,careerPages,extended});
 function restoreSettings(data){
-  ({real,profiles,zh,demo,savedSearch,prefs={}}=data);
+  ({real,profiles,zh,demo,savedSearch,prefs={},knownBoards=[],careerPages=[],extended=true}=data);
   recentOnly=!!(savedSearch?.auto&&!demo);
 }
 function evaluate(j, versions, roles){
@@ -49,7 +49,7 @@ function profileBody(){
     '<label class="tick"><input type="checkbox" name="sponsor" '+(prefs.sponsor?'checked':'')+'>'+t('Lower priority for explicit sponsorship restrictions','降低明确限制签证赞助的岗位优先级')+'</label></div>'+
     help(t('Saved data is unencrypted on this computer. Searching sends no resume to employers. Skills and preferences are kept even if you discard the text.',
     '数据以明文保存在本机。搜索不会把简历发给公司。即使不保留原文，也会保存技能和偏好。'))+
-    (localApp?buttons('connect',t('Check Codex connection','检查 Codex 连接'))+'<div id="connection" role="status"></div>':'')+
+    (localApp?setupButtons()+buttons('connect',t('Check login','检查登录'),'','flat')+'<div id="connection" role="status"></div>':'')+
     '<details><summary>'+t('Local data & privacy','本地数据与隐私')+'</summary>'+help(t('Export excludes profiles and AI output. Clearing removes saved profiles, jobs and decisions.','导出不含简历及 AI 结果。清空会移除全部简历、职位和状态。'))+
     buttons('export',t('Export jobs','导出职位'))+' '+buttons('erase',t('Clear all data','清空本地数据'),'','danger')+'</details>';
 }
@@ -136,7 +136,7 @@ function drawDiscovery(){
   const auto=savedSearch?.auto;
   top.innerHTML='<section class="searchCard"><div class="row"><div class="searchText"><strong>'+
     esc(roles.length?roles.slice(0,3).join(' · ')+(roles.length>3?' +'+(roles.length-3):''):t('Find jobs from your resume','根据简历找工作'))+'</strong>'+
-    '<div class="help">'+esc(places.join(', ')||t('Worldwide','全球'))+' · '+directory.length+t(' employers',' 家公司')+
+    '<div class="help">'+esc(places.join(', ')||t('Worldwide','全球'))+' · '+directory.length+t(' built-in employers',' 家内置公司')+
     (prefs.early?t(' · Early career',' · 初级优先'):'')+'</div></div><div class="actions">'+
     buttons('profile',t('Edit preferences','编辑偏好'),'','flat')+
     buttons('discover',scan?t('Stop & keep results','停止并保留结果'):t('Find my matches','一键找岗'),scan?'close':'search','primary')+'</div></div>'+
@@ -144,67 +144,99 @@ function drawDiscovery(){
     (!scan&&auto?'<div class="summary"><span>'+esc(searchSummary(savedSearch))+'</span>'+
       buttons('scope',recentOnly?t('Show all jobs','显示全部职位'):t('Latest search only','仅看上次结果'),'','flat')+'</div>'+
       (savedSearch.failed?.length?'<details><summary>'+t('Unavailable sources','未能读取的来源')+'</summary>'+esc(savedSearch.failed.join(', '))+'</details>':''):'')+
-    portalLinks()+'</section>';
+    sourceControls()+portalLinks()+'</section>';
+  $('extend').onchange=e=>{extended=e.target.checked;save();drawDiscovery()};
   refreshLinks();top.oninput=refreshLinks;
   if(scan)report(scan);
 }
 function searchSummary(s){
-  return t('Last search · '+s.success+'/'+directory.length+' employers read · '+(s.matches??s.ids.length)+' matches · '+s.ids.length+' shortlisted'+(s.stopped?' · stopped':''),
-    '上次搜索 · 成功读取 '+s.success+'/'+directory.length+' 家 · 匹配 '+(s.matches??s.ids.length)+' 条 · 入选 '+s.ids.length+' 条'+(s.stopped?' · 已停止':''));
+  const total=s.total??directory.length;
+  return t('Last search · '+s.success+'/'+total+' employers read · '+(s.matches??s.ids.length)+' matches · '+s.ids.length+' shortlisted'+(s.stopped?' · stopped':''),
+    '上次搜索 · 成功读取 '+s.success+'/'+total+' 家 · 匹配 '+(s.matches??s.ids.length)+' 条 · 入选 '+s.ids.length+' 条'+(s.stopped?' · 已停止':''))+
+    (s.extended?t(' · '+s.extra+' beyond directory · '+s.remote+' from Himalayas',' · 目录外读取 '+s.extra+' 家 · Himalayas 匹配 '+s.remote+' 条'):'');
 }
 function report(s){
   const box=$('progress');if(!box)return;
-  box.innerHTML='<progress max="'+directory.length+'" value="'+s.done+'"></progress><span class="help">'+
-    esc(t('Checked '+s.done+'/'+directory.length+' · '+s.matches+' matches · '+s.failed.length+' unavailable',
-      '已检查 '+s.done+'/'+directory.length+' 家 · 匹配 '+s.matches+' 条 · 失败 '+s.failed.length+' 家'))+'</span>';
+  box.innerHTML='<progress max="'+s.total+'" value="'+s.done+'"></progress><span class="help">'+
+    esc(t('Checked '+s.done+'/'+s.total+' · '+s.matches+' matches · '+s.failed.length+' unavailable',
+      '已检查 '+s.done+'/'+s.total+' 家 · 匹配 '+s.matches+' 条 · 失败 '+s.failed.length+' 个来源'))+'</span>';
 }
 async function discover(){
   if(scan){scan.controller.abort();return}
   const roles=Match.targets(prefs,profiles);
   if(!roles.length)return dialog('profile');
   const versions=profiles, goals=prefs, places=Match.places(goals.locations||[]);
-  const s=scan={controller:new AbortController(),done:0,matches:0,failed:[],success:0};
+  const s=scan={controller:new AbortController(),done:0,matches:0,failed:[],success:0,total:directory.length,extra:0,remote:0};
   drawDiscovery();
-  const pending=directory.slice(), top=new Map();
+  const pending=directory.slice(), top=new Map(), seen=new Set(),checked=new Set();
   const tracked=new Set(real.filter(j=>j.status!=='inbox').map(j=>j.id));
+  function consider(row,company,board){
+    if(!Match.locationOK(row.location,places))return;
+    const j=normalize({...row,company},board);
+    if(tracked.has(j.id)||seen.has(j.id))return;
+    seen.add(j.id);
+    if(board==='Himalayas'){j.expires=row.expires;s.remote++}
+    const rated=evaluate(j,versions,roles);
+    top.set(j.id,{j,points:rated.local,tie:rated.found.length});
+    s.matches++;
+    if(top.size>150)for(const item of [...top.values()].sort(best).slice(120))top.delete(item.j.id);
+  }
+  const signal=s.controller.signal;
   async function worker(){
-    while(pending.length&&!s.controller.signal.aborted){
-      const [board,company]=pending.shift();
+    while(pending.length&&!signal.aborted){
+      const [board,company,extra]=pending.shift();
       const controller=new AbortController(),stop=()=>controller.abort();
       const timer=setTimeout(stop,45000);
-      s.controller.signal.addEventListener('abort',stop,{once:true});
+      signal.addEventListener('abort',stop,{once:true});
       try{
         const data=await rpc('board',{board,titles:roles,locations:places.length<=40?places:[]},controller.signal);
-        for(const row of data){
-          if(!Match.locationOK(row.location,places))continue;
-          const j=normalize({...row,company},board);
-          if(tracked.has(j.id))continue;
-          const rated=evaluate(j,versions,roles);
-          top.set(j.id,{j,points:rated.local,tie:rated.found.length});
-          s.matches++;
-        }
-        if(top.size>150){
-          for(const item of [...top.values()].sort(best).slice(120))top.delete(item.j.id);
-        }
-        s.success++;
-      }catch{if(!s.controller.signal.aborted)s.failed.push(company)}
+        for(const row of data)consider(row,company,board);
+        checked.add(board.toLowerCase());s.success++;
+        if(extra)s.extra++;
+      }catch{if(!signal.aborted)s.failed.push(company)}
       finally{
-        clearTimeout(timer);s.controller.signal.removeEventListener('abort',stop);
-        if(!s.controller.signal.aborted)s.done++;
+        clearTimeout(timer);signal.removeEventListener('abort',stop);
+        if(!signal.aborted)s.done++;
         report(s);
       }
     }
   }
+  async function expand(){
+    if(!extended)return;
+    try{
+      const {leads}=await rpc('discovery',{roles},signal);
+      careerPages=leads;
+      knownBoards=combineBoards(leads.filter(p=>p.board).map(p=>[p.board,p.company]),knownBoards);
+    }catch{if(!signal.aborted)s.failed.push('HN')}
+    if(signal.aborted)return;
+    pending.push(...knownBoards.map(([b,c])=>[b,c,true]));
+    s.total+=knownBoards.length;report(s);
+  }
+  async function remote(){
+    if(!extended)return;
+    for(const role of roles.slice(0,3)){
+      if(signal.aborted)return;
+      try{
+        const data=await rpc('remote',{role},signal);
+        for(const row of data){
+          if(roles.some(r=>row.title.toLowerCase().includes(r.toLowerCase())))consider(row,row.company,'Himalayas');
+        }
+        report(s);
+      }catch{if(!signal.aborted)s.failed.push('Himalayas · '+role)}
+    }
+  }
   function best(a,b){return b.points-a.points||b.tie-a.tie||a.j.company.localeCompare(b.j.company)||a.j.id.localeCompare(b.j.id)}
-  await Promise.all(Array.from({length:4},worker));
+  await Promise.all([expand(),remote(),...Array.from({length:4},worker)]);
+  // A slow hiring feed can finish after every worker has returned.
+  if(pending.length&&!signal.aborted)await Promise.all(Array.from({length:4},worker));
   scan=null;
+  if(extended)careerPages.forEach(p=>p.checked=checked.has(p.board.toLowerCase()));
   if(versions!==profiles||goals!==prefs){render();return toast(t('Preferences changed. Run a new search.','偏好已变，请重新搜索。'))}
-  if(!s.success){drawDiscovery();return toast(s.controller.signal.aborted?t('Search stopped.','已停止搜索。'):t('Nothing read. Your inbox is unchanged. Check the connection.','没有成功读取，原清单已保留，请检查网络。'))}
-
+  if(!s.success&&!s.remote){drawDiscovery();return toast(signal.aborted?t('Search stopped.','已停止搜索。'):t('Nothing read. Your inbox is unchanged. Check the connection.','没有成功读取，原清单已保留，请检查网络。'))}
   const ranked=[...top.values()].sort(best).map(x=>x.j);
   const jobs=ranked.filter(j=>!real.some(old=>old.id===j.id&&old.status!=='inbox')).slice(0,100);
   real=merge(real,jobs);
-  savedSearch={auto:true,matches:s.matches,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:s.controller.signal.aborted};
+  savedSearch={auto:true,extended,total:s.total,extra:s.extra,remote:s.remote,matches:s.matches,ids:jobs.map(j=>j.id),time:Date.now(),failed:s.failed,success:s.success,stopped:signal.aborted};
   demo=false;tab='inbox';recentOnly=true;order='match';reset();save();render();
   if(!jobs.length)toast(t('No new inbox matches. Try broader roles or locations.','没有可加入收件箱的匹配岗位，请放宽地点或职位关键词。'));
 }

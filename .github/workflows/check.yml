@@ -43,7 +43,7 @@ jobs:
       - name: Check Windows executable startup
         run: python scripts/check_launcher.py "Test build/Shortlist"
       - name: Live one-click discovery
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/discovery'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/open-discovery'
         run: node scripts/release_ui.cjs "Test build/Shortlist" live
       - uses: actions/upload-artifact@v7
         with:

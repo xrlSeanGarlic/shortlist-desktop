@@ -30,22 +30,50 @@ function persist(){
 }
 
 let intent='', batch=null;
-async function checkConnection(button){
-  const el=$('connection');button.disabled=true;
+function setupButtons(){
+  return help(t('Reuse Codex or download a verified Windows copy from npm to the local Shortlist folder if missing or outdated. Sign in through your browser if needed. No model request.',
+    '优先使用现有 Codex。如缺失或版本过旧，将从 npm 下载并校验 Windows 版，安装到本机 Shortlist 文件夹。如需登录请在浏览器完成，不调用模型。'))+
+    buttons('configure',t('Set up Codex','一键配置 Codex'),'','primary');
+}
+async function checkConnection(button,setup=false){
+  const el=$('connection');
+  if(el.dataset.busy)return;
+  el.dataset.busy='1';
+  const controls=[...$('form').querySelectorAll('[data-a=connect],[data-a=configure],#lookup')];
+  controls.forEach(c=>c.disabled=true);
   el.textContent=t('Checking local installation…','正在检查本机安装…');
   let result;
-  try{result=await rpc('connection')}catch{result={state:'error'}}
+  if(setup)el.textContent=t('Checking Codex and installing if needed… This may take a few minutes.','正在检测并按需安装 Codex，可能需要几分钟…');
+  try{
+    result=await rpc(setup?'configure':'connection');
+    if(result.state==='authorizing'){
+      el.textContent=t('Finish sign-in in your browser. Checking for up to two minutes…','请在浏览器完成授权。正在等待登录，最多两分钟…');
+      const until=Date.now()+120000;
+      do{
+        await new Promise(r=>setTimeout(r,3000));
+        if(!el.isConnected)return;
+        result=await rpc('connection');
+      }while(result.state==='login'&&Date.now()<until);
+    }
+  }catch{result={state:'error'}}
   if(!el.isConnected)return;
   hasCodex=result.state==='ready';
   const labels={
-    missing:t('Codex CLI not found. Install the official CLI, run codex login, then restart Shortlist.','未找到 Codex CLI。请安装官方命令行，运行 codex login 后重启本应用。'),
+    missing:t('CLI not found. Use Set up Codex.','未找到 CLI，请点击一键配置。'),
+    download:t('Download or verification failed. Check your connection and free space, or install manually.','下载或校验失败，请检查网络和磁盘空间，或手动安装。'),
+    busy:t('Setup is already running. Check login again shortly.','正在配置，稍后再次检查登录。'),
     upgrade:t('Update Codex CLI to use structured reviews.','请更新 Codex CLI 后再使用结构化分析。'),
     ready:t('Signed in. This check did not use the model.','已登录。检测未使用模型额度。'),
-    login:t('Not signed in. Run codex login in a terminal, then check again.','尚未登录。请在终端运行 codex login，再次检测。'),
+    login:t('Sign in via setup or run codex login, then recheck.','请用一键配置登录，或在终端运行 codex login 后重新检测。'),
     error:t('Could not start Codex. Check the CLI installation and PATH.','无法启动 Codex，请核对安装位置和 PATH。')
   };
   el.textContent='Codex '+(result.version||'')+' · '+(labels[result.state]||labels.error);
-  button.disabled=false;
+  delete el.dataset.busy;
+  controls.forEach(c=>c.disabled=false);
+  if(!hasCodex){
+    if(mode!=='profile')el.insertAdjacentHTML('beforeend',setupButtons());
+    el.insertAdjacentHTML('beforeend',' <a target="_blank" rel="noopener noreferrer" href="https://developers.openai.com/codex/cli/">'+t('Manual setup','手动安装')+'</a>');
+  }
   if($('sendAI'))$('sendAI').disabled=!hasCodex||!preview;
   if(hasCodex&&mode==='profile'){
     const ping=document.createElement('button');ping.type='button';ping.className='flat';

@@ -10,7 +10,7 @@ def read(name):
 def build():
     html = (read("layout.html").replace("/*STYLE*/", read("style.css"))
             .replace("/*CORE*/", read("core.js") + "\n" + read("match.js"))
-            .replace("/*APP*/", "const directory="+json.dumps(json.loads(read("../desktop/companies.json"))).replace("<",r"\u003c")+";\n"+read("desktop.js") + "\n" + read("discover.js") + "\n" + read("app.js") + "\n" + read("controls.js")))
+            .replace("/*APP*/", "const directory="+json.dumps(json.loads(read("../desktop/companies.json"))).replace("<",r"\u003c")+";\n"+read("desktop.js") + "\n" + read("expand.js") + "\n" + read("discover.js") + "\n" + read("app.js") + "\n" + read("controls.js")))
     html += "\n<!--\n" + read("../LICENSE") + "\n-->\n"
     (HERE / "Shortlist.html").write_text(html, encoding="utf-8", newline="\n")
 
