@@ -13,8 +13,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 6
     env:
-      TAG: v0.2.0
-      EXPECTED: b287338b7d6085e0036526cd1a240d651a5c94e714235d301fc16e25ab54dd43
+      TAG: v0.3.0
+      EXPECTED: 19dd5aa8894a003e3944a86adeb018666dd17a30d4c7714b3ed2197a8c1ffe35
     steps:
       - uses: actions/checkout@v6
         with:
