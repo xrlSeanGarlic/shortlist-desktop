@@ -43,7 +43,7 @@ jobs:
       - name: Check Windows executable startup
         run: python scripts/check_launcher.py "Test build/Shortlist"
       - name: Live one-click discovery
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/open-discovery'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/next/open-discovery' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'd7a244b7c0c9f548db950857cb3c7a5e523cac6b' && github.event.head_commit.message == 'Release Shortlist Desktop v0.3.0 preview')
         run: node scripts/release_ui.cjs "Test build/Shortlist" live
       - uses: actions/upload-artifact@v7
         with:
@@ -57,7 +57,7 @@ jobs:
         run: python scripts/check_feeds.py
 
   publish-preview:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.preview_tag != ''
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.preview_tag != '') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'd7a244b7c0c9f548db950857cb3c7a5e523cac6b' && github.event.head_commit.message == 'Release Shortlist Desktop v0.3.0 preview')
     needs: [windows, codex]
     runs-on: ubuntu-latest
     permissions:
@@ -69,7 +69,7 @@ jobs:
       - name: Verify checksum and publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.preview_tag }}
+          TAG: ${{ inputs.preview_tag || 'v0.3.0' }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           sha256sum -c SHA256SUMS.txt
