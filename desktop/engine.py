@@ -20,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def get_json(url, body=None):
     request = Request(url, data=None if body is None else json.dumps(body).encode(),
-                      headers={'User-Agent': 'ShortlistDesktop/0.2', 'Accept': 'application/json',
+                      headers={'User-Agent': 'ShortlistDesktop/0.3', 'Accept': 'application/json',
                                'Accept-Encoding': 'gzip', 'Content-Type': 'application/json'})
     with build_opener(NoRedirect).open(request, timeout=15) as response:
         raw = response.read(20_000_001)
@@ -122,6 +122,10 @@ def search(board, keywords, locations, get=get_json):
 def codex_path():
     # Only select a CLI installed on PATH or in the per-user npm bin, never an executable in the extraction folder.
     paths = os.get_exec_path()
+    if os.name == 'nt' and os.getenv('LOCALAPPDATA'):
+        import configure
+        paths.insert(0, str((configure.folder() / configure.BINARY).parent))
+        paths.append(os.path.join(os.environ['LOCALAPPDATA'], 'Programs', 'OpenAI', 'Codex', 'bin'))
     if os.name == 'nt' and os.getenv('APPDATA'):
         paths.append(os.path.join(os.environ['APPDATA'], 'npm'))
     for entry in paths:
@@ -170,7 +174,7 @@ def rating_schema():
             'required': ['ratings'], 'additionalProperties': False}
 
 
-def review(prompt, structured=False):
+def review(prompt, structured=False, *, web_schema=None):
     """One explicit CLI request. Prompts go over stdin, never into a shell."""
     cli = codex_path()
     if not cli:
@@ -180,10 +184,10 @@ def review(prompt, structured=False):
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     with tempfile.TemporaryDirectory(prefix='Shortlist-') as tmp:
         args = [cli, 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
-                '--sandbox', 'read-only', '-c', 'web_search="disabled"',
+                '--sandbox', 'read-only', '-c', 'web_search="live"' if web_schema else 'web_search="disabled"',
                 '-c', 'features.shell_tool=false', '--output-last-message', 'answer.txt']
-        if structured:
-            (Path(tmp) / 'schema.json').write_text(json.dumps(rating_schema()), encoding='utf-8')
+        if structured or web_schema:
+            (Path(tmp) / 'schema.json').write_text(json.dumps(web_schema or rating_schema()), encoding='utf-8')
             args.extend(['--output-schema', 'schema.json'])
         run = subprocess.run([*args, '-'], cwd=tmp, input=prompt.encode('utf-8'),
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

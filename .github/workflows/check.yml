@@ -88,35 +88,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - run: |
-          npm install --no-audit --no-fund --no-save @openai/codex@0.177.4
-          $env:PATH = "$PWD\node_modules\.bin;$env:PATH"
-          python scripts/codex_contract.py
+      - run: python scripts/codex_contract.py
 
   sources:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check public discovery endpoints and Windows CLI distribution
-        run: |
-          python - <<'PY'
-          import json, urllib.request as u
-          for url in ['https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=12','https://himalayas.app/jobs/api/search?q=engineer&page=1','https://www.arbeitnow.com/api/job-board-api','https://api.github.com/repos/openai/codex/releases/tags/rust-v0.177.4']:
-              try:
-                  obj=json.load(u.urlopen(url, timeout=15))
-                  print('CHECK',url,list(obj)[:10])
-                  if 'hits' in obj:
-                      print('CHECK',[(x['title'],x['objectID']) for x in obj['hits'][:5]])
-                  if 'jobs' in obj:
-                      print('CHECK',list(obj['jobs'][0]))
-                  for f in obj.get('assets',[]):
-                      if 'x86_64-pc-windows' in f['name']:
-                          print('CHECK',f['name'],f['digest'],f['size'])
-              except Exception as e:
-                  print('CHECK',url,str(e))
-          PY
-          npm view @openai/codex@0.177.4-win32-x64 dist.integrity dist.tarball
-          npm pack --dry-run --json @openai/codex@0.177.4-win32-x64 | jq '.[0].files[].path'
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Live public discovery diagnostic
+        continue-on-error: true
+        run: python scripts/check_discovery.py

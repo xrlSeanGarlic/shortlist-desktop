@@ -63,6 +63,7 @@ def main():
         app.mkdir()
         runtime(app / 'runtime')
         for name in ('LICENSE', 'README.md', 'NOTICE.md', 'desktop/app.py', 'desktop/engine.py', 'desktop/careers.py', 'desktop/resumes.py', 'desktop/alerts.py',
+                     'desktop/discovery.py', 'desktop/configure.py',
                      'web/Shortlist.html'):
             dest = app / name
             dest.parent.mkdir(exist_ok=True)

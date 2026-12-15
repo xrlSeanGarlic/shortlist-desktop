@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT / 'desktop'))
 import engine
 import resumes
 import alerts
+import discovery
+import configure
 
 
 class Store:
@@ -103,6 +105,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({})
             elif self.path == '/board':
                 self.reply(engine.search(data['board'], data['titles'], data['locations']))
+            elif self.path == '/discovery':
+                self.reply(discovery.discover(data['roles']))
+            elif self.path == '/remote':
+                self.reply(discovery.remote(data['role']))
+            elif self.path == '/configure':
+                self.reply(configure.setup())
             elif self.path == '/alerts':
                 self.reply(alerts.read(data["content"]))
             elif self.path == '/extract':
@@ -111,10 +119,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"content": resumes.to_word(data["text"])})
             elif self.path == '/connection':
                 self.reply(engine.connection())
-            elif self.path == '/review':
+            elif self.path in ('/review', '/scout'):
                 if not app.review_lock.acquire(blocking=False):
                     return self.reply({}, 429)
                 try:
+                    if self.path == '/scout':
+                        return self.reply(discovery.scout(data['role'], data['place'], data['platform']))
                     answer = engine.review(data['prompt'], True) if data.get('batch') else engine.review(data['prompt'])
                     self.reply({'answer': answer})
                 except FileNotFoundError:

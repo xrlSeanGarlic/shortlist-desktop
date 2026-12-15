@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'desktop'))
 import engine
+import configure
+import discovery
 
 reply = {"ratings": [{"index": 0, "profile": 0, "score": 72, "reason": "Shows Python",
                       "quote": "Python", "gap": "SQL", "authorization": "Unknown"}]}
@@ -48,7 +50,10 @@ with tempfile.TemporaryDirectory() as home, ThreadingHTTPServer(("127.0.0.1", 0)
     os.environ["CODEX_HOME"] = home
     for key in ("CODEX_API_KEY", "OPENAI_API_KEY"):
         os.environ.pop(key, None)
-    assert engine.codex_path()
+    os.environ['LOCALAPPDATA'] = home
+    configure.install()
+    assert Path(engine.codex_path()) == configure.folder() / configure.BINARY
+    print("Private install verified from pinned npm package", flush=True)
     state = engine.connection()
     print("Codex CLI with empty home:", state, flush=True)
     assert state["state"] == "login"
@@ -66,5 +71,11 @@ with tempfile.TemporaryDirectory() as home, ThreadingHTTPServer(("127.0.0.1", 0)
         result = engine.review("SYNTHETIC_INPUT_420 Python", True)
         assert json.loads(result) == reply
         assert any("SYNTHETIC_INPUT_420" in json.dumps(d) and "ratings" in json.dumps(d.get("text")) for d in received)
+        reply = {"leads": [{"title": "Analyst", "company": "Sample",
+                            "url": "https://www.linkedin.com/jobs/view/1234567"}]}
+        assert discovery.scout("Analyst", "CA", "LinkedIn")[0]["company"] == "Sample"
+        print("Web tools:", [t.get('type') for t in received[-1].get('tools', [])])
+        assert any(t.get('type', '').startswith('web_search') for t in received[-1]['tools'])
+        assert not any(t.get('type', '').startswith('web_search') for t in received[0]['tools'])
     server.shutdown()
 print("Real Codex CLI: login status, read-only exec, schema, stdin and result passed with local fixture.")
