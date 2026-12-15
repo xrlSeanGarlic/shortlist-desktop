@@ -108,5 +108,26 @@ module.exports=async(browser,session,save)=>{
     await page.locator('[data-a=complete]').waitFor();
     assert.ok(!(await page.locator('#detail a').first().getAttribute('href')).includes('tracking'));
     console.log("Alert import and URL cleanup passed");
+    let calls=0;
+    await page.route('**/board',r=>{calls++;return r.fulfill({json:[]})});
+    await page.route('**/discovery',r=>r.fulfill({status:503,body:'{}'}));
+    await page.route('**/remote',r=>{
+      const row={title:'Data Analyst',company:'Remote Example',description:'Python SQL',location:'Remote · California',
+        listing_url:'https://himalayas.app/companies/example/jobs/analyst',
+        apply_url:'https://himalayas.app/apply?job=example&ref=original',expires:Date.now()+60000};
+      return r.fulfill({json:[row,row]});
+    });
+    await save(page,'#discovery [data-a=discover]');
+    await page.locator('.summary').waitFor();
+    assert.equal(calls,101);
+    assert.equal(await page.locator('.job').count(),1);
+    assert.equal(await page.locator('#detail a').first().innerText(),'Himalayas');
+    assert.equal(await page.locator('#detail a.primary').getAttribute('href'),'https://himalayas.app/apply?job=example&ref=original');
+    await save(page,'#extend');
+    await save(page,'#discovery [data-a=discover]');
+    await page.locator('.summary').waitFor();
+    assert.equal(calls,201);
+    assert.equal(await page.locator('.job').count(),0);
+    console.log("Remembered boards, feed outage, remote deduplication, attribution and directory-only search passed");
   });
 };

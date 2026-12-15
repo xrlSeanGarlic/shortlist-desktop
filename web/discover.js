@@ -50,7 +50,7 @@ function profileBody(){
     help(t('Saved data is unencrypted on this computer. Searching sends no resume to employers. Skills and preferences are kept even if you discard the text.',
     '数据以明文保存在本机。搜索不会把简历发给公司。即使不保留原文，也会保存技能和偏好。'))+
     (localApp?setupButtons()+buttons('connect',t('Check login','检查登录'),'','flat')+'<div id="connection" role="status"></div>':'')+
-    '<details><summary>'+t('Local data & privacy','本地数据与隐私')+'</summary>'+help(t('Export excludes profiles and AI output. Clearing removes saved profiles, jobs and decisions.','导出不含简历及 AI 结果。清空会移除全部简历、职位和状态。'))+
+    '<details><summary>'+t('Local data & privacy','本地数据与隐私')+'</summary>'+help(t('Export excludes profiles, AI scores and Himalayas listings. Clearing removes local job and profile data. Codex stays installed and signed in.','导出不含简历、AI 评分及 Himalayas 岗位。清空将移除职位与个人资料，保留 Codex 安装和登录。'))+
     buttons('export',t('Export jobs','导出职位'))+' '+buttons('erase',t('Clear all data','清空本地数据'),'','danger')+'</details>';
 }
 function readProfiles(){

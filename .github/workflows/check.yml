@@ -76,7 +76,7 @@ jobs:
           gh release create "$TAG" Shortlist-Windows-x64.zip SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Shortlist Desktop $TAG · Windows preview" \
-            --notes "Extract the entire ZIP and open Shortlist.exe. This unsigned Windows x64 preview includes one-click search across 100 employers, PDF and DOCX import, job alert import, optional Codex ranking and editable Word drafts. Search runs without AI. Codex uses your own account. See README for coverage, limits and privacy."
+            --notes "Extract the entire ZIP into a new folder and open Shortlist.exe. This unsigned Windows x64 preview adds employer discovery from HN hiring posts, remote job search through Himalayas, guided Codex setup and optional public web leads for LinkedIn, Indeed, Handshake and company career sites. Public web leads need verification. Standard search works without AI. Codex uses your own account. See README for coverage and privacy."
 
   codex:
     runs-on: windows-latest
